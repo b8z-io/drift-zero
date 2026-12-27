@@ -4,7 +4,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { Builder, hull, canvasTex, holey, outlineMat } from './geo.js';
-import { makeCar, driverBody } from './carmodel.js';
+import { makeCar, parkedBody } from './carmodel.js';
 import { DRIVERS, IDS, parked } from './drivers.js';
 import * as L from './layout.js';
 
@@ -75,7 +75,8 @@ function signMesh(s, bg, fg, font, glow) {
     const words = s.t.split(' '), mid = Math.ceil(words.length / 2), lines = [words.slice(0, mid).join(' '), words.slice(mid).join(' ')];
     lines.forEach((l, i) => { let z = 150; do { c.font = `${z}px ${font}`; z -= 6; } while (c.measureText(l).width > w - 110); c.fillText(l, w / 2, h / 2 + (i ? 78 : -72)); });
   });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 3.6), holey(new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, color: glow || 0xffffff })));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 3.6), holey(new THREE.MeshBasicMaterial({ map: tex, color: glow || 0xffffff })));
+  const back = new THREE.Mesh(m.geometry, m.material); back.rotation.y = Math.PI; back.position.z = -.02; m.add(back); // reads properly from both sides
   m.position.set(s.x, L.terrainH(s.x, s.z) + 4.4, s.z); m.rotation.y = s.a; return m;
 }
 const lm = (color, w) => holey(new LineMaterial({ color, linewidth: w, fog: true }));
@@ -91,7 +92,7 @@ function propGeos(k) {
   g.bin = B(b => { const c = neon ? 0x9d4dff : toon ? 0x3f8f4f : 0x3b4a40; b.cone(0, -.55, 0, .3, .37, .95, neon ? 6 : 10, c, c); if (!neon) b.cone(0, .4, 0, .4, .3, .12, 10, 0x2a2f2c); });
   g.bale = B(b => { if (neon) b.box(0, -.6, 0, 1.3, 1.2, 1.9, 0xffe600); else { b.box(0, -.6, 0, 1.2, .58, 1.9, toon ? 0xffcf4a : 0xd2a94e); b.box(0, 0, 0, 1.14, .56, 1.8, toon ? 0xffd968 : 0xdcb75e); for (const z of [-.5, .5]) b.box(0, -.61, z, 1.24, 1.2, .06, toon ? 0xe05a2a : 0xb0532c); } });
   g.lamp = B(b => { const c = neon ? 0x00e5ff : toon ? 0x4a3a78 : 0x3d4644; b.cone(0, 0, 0, .13, .07, 6.4, 6, c); b.box(0, 6.3, .9, .12, .12, 2, c); b.box(0, 6.2, 1.8, .34, .12, .8, neon ? 0xffffff : 0xfff0b8); });
-  for (const id of IDS) { g['car-' + id] = driverBody(id, neon, true); if (neon) continue; const w = new Builder(); for (const x of [-.82, .82]) for (const z of [-1.35, 1.35]) w.box(x, .02, z, .26, .66, .62, 0x18181a); const a = g['car-' + id], e = w.geo(); for (const n of ['position', 'uv', 'color', 'normal']) { const A = a.attributes[n], E = e.attributes[n], z = new Float32Array(A.array.length + E.array.length); z.set(A.array); z.set(E.array, A.array.length); a.setAttribute(n, new THREE.BufferAttribute(z, A.itemSize)); } }
+  for (const id of IDS) g['car-' + id] = parkedBody(id, neon);
   return g;
 }
 function makeProps(kind, scene, mat, state) {

@@ -4,6 +4,8 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { Builder, hull, outlineMat, canvasTex } from './geo.js';
 import { LOGO } from './brand.js';
 import { DRIVERS } from './drivers.js';
+import { coachwork, SHAPES } from './shapes.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const BLUE = 0x14a5e2, GREEN = 0x12b53f; // paint, nudged so the lit result lands on 7thSense blue and green
 const GLASS = 0x141c26, BLACK = 0x15161a;
@@ -58,53 +60,21 @@ function tartan(g, paint, dim) {
   const o = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['uv', uv, 2]]) o.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); return o;
 }
 export function driverBody(id, neon, finish) {
-  const d = DRIVERS[id], m = d.m, b = new Builder(), P = neon ? d.neon : d.paint, C = neon ? 0x090618 : m.clad ? 0x222327 : P, H = m.L / 2, W = m.W / 2, B = m.belt, R = m.roof, hood = m.hood, dark = neon ? 0x15102a : BLACK;
-  b.loft([ring(-H, W - .12, .42, W - .02, .72, W - .08, B - .05), ring(-H + .22, W - .05, .3, W, .72, W - .05, B), ring(-.2, W - .05, .27, W, .7, W - .06, B), ring(m.ws, W - .05, .27, W, .68, W - .08, B - .03), ring(H - .4, W - .06, .29, W - .02, .62, W - .12, hood), ring(H, W - .2, .36, W - .12, .56, W - .2, hood - .14)], P);
-  b.loft([ring(-H + .07, W - .1, B - .06, W - .12, B, W - .16, B + .02), ring(-H + m.rake, W - .08, B - .06, W - .16, R - .22, W - .26, R), ring(m.rf, W - .08, B - .06, W - .16, R - .22, W - .26, R - .01), ring(m.ws + .02, W - .1, B - .08, W - .14, B - .02, W - .18, B)], (k, i) => i === 3 && k === 1 ? (neon ? P : m.roofCol ?? P) : i === 0 ? dark : neon ? 0x0c0a20 : GLASS);
-  const zr = -H + m.rake;
-  for (const s of [-1, 1]) {
-    const q = (z, w, c) => b.box(s * (W - .15), B - .02, z, .11, R - B - .1, w, c, { taper: .86 });
-    q(zr + .1, m.cp, m.cpCol && !neon ? m.cpCol : P); q((zr + m.rf) / 2 + .1, .09, dark); q(m.rf + .02, .1, P);
-    b.box(s * (W - .03), .24, 0, .08, .16, m.L - 1.2, C);
-    for (const z of [m.zf, m.zr]) { b.box(s * (W - .015), .36, z, .05, .42, .96, C, { taper: 1 }); }
-    if (m.rails) b.box(s * (W - .3), R, (zr + m.rf) / 2, .05, .07, m.rf - zr - .1, m.railCol ?? 0x8f9298);
-    b.box(s * (W + .06), B - .02, m.ws - .22, .2, .13, .12, P);                                  // mirrors
-    b.box(s * (W - .32), hood - .24, H - .03, .36, m.slim ? .09 : .17, .1, neon ? 0xffffff : 0xf4f8ff); // headlights
+  const d = DRIVERS[id], P = neon ? d.neon : d.paint, g = coachwork(id, P, neon).body;
+  return d.tartan && finish ? tartan(g, P, 1) : g;
+}
+// The whole car as one lump, for parking: tail lamps and wheels baked in. Neon ones are drawn as ribbons along their edges.
+export function parkedBody(id, neon) {
+  const s = SHAPES[id], d = DRIVERS[id], list = [];
+  const wheels = kind => { for (const x of [-1, 1]) for (const z of [s.zf, s.zr]) { const w = wheelGeo(kind, s.rim); if (x < 0) w.rotateY(Math.PI); w.translate(x * (s.W / 2 - .13), .36, z); list.push(w); } };
+  if (!neon) { const g = coachwork(id, d.paint, false); list.push(d.tartan ? tartan(g.body, d.paint, 1) : g.body, g.tail); wheels('parked'); }
+  else {
+    const body = coachwork(id, d.paint, false).body; body.attributes.color.array.forEach((v, i, a) => a[i] = [.004, .002, .02][i % 3]); body.attributes.uv.array.fill(.5); list.push(body); const n = list.length;
+    const b = new Builder(), wires = [driverBody(id, true)]; wheels('neon'); wires.push(...list.splice(n));
+    for (const g of wires) { const e = new THREE.EdgesGeometry(g, 32).attributes.position.array; for (let i = 0; i < e.length; i += 6) { const p = [e[i], e[i + 1], e[i + 2]], q = [e[i + 3], e[i + 4], e[i + 5]], o = [0, 1, 2].map(k => (p[k] + q[k]) / 2 - [0, .75, 0][k]), D = p.map((v, k) => q[k] - v), N = [D[1] * o[2] - D[2] * o[1], D[2] * o[0] - D[0] * o[2], D[0] * o[1] - D[1] * o[0]], L = Math.hypot(...N) || 1, l = Math.hypot(...o) || 1, off = k => o[k] / l * .012, w = N.map(v => v / L * .016), P = (v, g) => v.map((c, k) => c + off(k) + w[k] * g), z = [0, 0]; b.tri(P(p, -1), P(p, 1), P(q, 1), d.neon, z, z, z); b.tri(P(p, -1), P(q, 1), P(q, -1), d.neon, z, z, z); b.tri(P(q, 1), P(p, 1), P(p, -1), d.neon, z, z, z); b.tri(P(q, -1), P(q, 1), P(p, -1), d.neon, z, z, z); } }
+    list.push(b.geo());
   }
-  b.box(0, .34, H - .02, W * 1.5, .16, .1, C); b.box(0, .34, -H + .02, W * 1.6, .2, .1, C);
-  b.box(0, hood - .3, H - .01, W * .95, .2, .08, dark);
-  b.box(0, R - .04, zr - .06, W * 1.35, .05, .24, id === 'andy' ? dark : P); // roof spoiler
-  if (id === 'andy' && !neon) { b.box(0, hood - .1, H - .02, W * 1.3, .03, .08, 0xdff4ff); for (const s of [-1, 1]) b.box(s * (W - .03), B - .01, -.1, .04, .03, 2.5, 0xb9bdc4); }
-  if (id === 'brandon' && !neon) for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.box(s * (W - .1), B + .06 + i * .09, zr + .16, .05, .04, .3, 0xffffff);
-  if (id === 'voy' && !neon) b.box(W * .4, hood - .27, H + .02, .2, .14, .06, 0x3aa0ff);
-  if (id === 'tim' && !neon) { // MOT history available on request
-    const rust = 0x8a4a24, primer = 0x6b3a30;
-    b.box(W - .005, .44, -.35, .03, .42, .8, 0x4d5b66); b.box(-W + .3, hood - .07, 1.25, .5, .1, .5, primer);
-    for (const [x, y, z, l] of [[W, .3, .5, .5], [-W, .32, -.3, .7], [-W, .62, .3, .3], [W, .7, -1.5, .25]]) b.box(x, y, z, .03, .13, l, rust);
-    b.box(-.35, .5, -H - .005, .5, .13, .06, rust); b.box(.42, .47, H + .01, .1, .34, .07, 0xc9c9c4, { a: 0 }); b.box(.25, B + .02, -H + .12, .09, .5, .06, 0xb9b9b4); // gaffer tape
-    b.box(-.5, .24, -H - .1, .1, .1, .3, 0x3a3a3c);
-  }
-  const ink = c => neon ? P : c;
-  if (id === 'andyk' && !neon) { // every bollard in Chichester has a bit of this car on it
-    for (const [x, y, z, w, l] of [[W, .46, 1.75, .04, .5], [-W, .42, -1.8, .04, .45], [W, .5, -.6, .03, .7]]) b.box(x - Math.sign(x) * .02, y, z, w, .1, l, 0xd9dde2);
-    b.box(.62, .5, -H - .005, .3, .12, .06, 0xffc400); b.box(-.4, .36, H + .03, .5, .14, .06, 0x24262a);
-  }
-  if (id === 'dan') { // the roof box
-    b.loft([ring(-1.35, .3, R + .1, .36, R + .2, .28, R + .3), ring(-1.1, .36, R + .08, .42, R + .22, .34, R + .4), ring(.35, .36, R + .08, .42, R + .2, .32, R + .36), ring(.75, .22, R + .1, .28, R + .16, .18, R + .22)], ink(0x3b3e44));
-    if (!neon) { b.box(-.5, B + .1, -H + .2, .26, .26, .05, 0xffd400); b.box(-.5, B + .2, -H + .17, .16, .04, .05, 0x111111); }
-  }
-  if (id === 'gabriel' && !neon) for (const s of [-1, 1]) { b.box(s * (W - .03), B - .01, -.1, .04, .035, 2.3, 0xffffff); b.box(s * (W - .01), .34, 0, .05, .04, 1.4, 0xffffff); }
-  if (id === 'jack') { // match day
-    const ball = (x, y, z, r) => { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI, c = (i + 1) / 5 * Math.PI; b.cone(x, y - Math.cos(a) * r, z, Math.max(.001, Math.sin(a) * r), Math.max(.001, Math.sin(c) * r), (Math.cos(a) - Math.cos(c)) * r, 7, ink(i % 2 ? 0x17181c : 0xffffff), undefined, i * .4); } };
-    ball(-.28, R + .22, -.75, .2); ball(.26, R + .22, -.95, .2); ball(.02, R + .22, -.4, .2);
-    if (!neon) { b.box(0, R + .03, -.7, 1.1, .05, .06, 0xb9bdc4); b.box(0, R + .03, -.15, 1.1, .05, .06, 0xb9bdc4); [.2, .26, .15, .12].forEach((h, i) => b.box(.55 - i * .1, B + .06, -H + .16, .05, h, .05, 0xffffff)); }
-  }
-  if (id === 'luke') {
-    for (const s of [-1, 1]) b.box(s * .55, R - .06, zr - .16, .06, .24, .24, ink(BLACK)); b.box(0, R + .18, zr - .22, W * 1.75, .05, .34, ink(BLACK));
-    b.box(0, .16, H - .04, W * 1.8, .07, .3, ink(0xd3202a));
-    if (!neon) for (const s of [-1, 1]) { b.box(s * .24, hood - .02, 1.3, .16, .05, .95, 0xd3202a); b.box(s * .24, R, -.6, .16, .03, 1.1, 0xd3202a); b.box(s * W * .985, .18, 0, .1, .1, 1.7, 0xd3202a); b.box(s * .5, .26, -H - .06, .2, .16, .22, 0xc9ccd2); }
-  }
-  const g = b.geo(); return DRIVERS[id].tartan && finish ? tartan(g, P, neon ? .3 : 1) : g;
+  return mergeGeometries(list.map(g => { g.deleteAttribute('uv2'); return g.index ? g.toNonIndexed() : g; }));
 }
 const plates = {};
 function plate(text) { return plates[text] ||= canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#f7c600'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.font = '52px Barlow'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 4); }); }
@@ -119,9 +89,15 @@ function decals(body) {
   add(logoT, 1.1, .172, 0, .945, 1.42, m => m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, -.12, .993).normalize(), new THREE.Vector3(0, .993, .12).normalize())));
 }
 
-export function wheelGeo(kind) {
-  const b = new Builder(), r = .36, w = kind === 'cartoon' ? .34 : .26, n = kind === 'neon' ? 10 : 14, rim = { rally: 0xf2f2ee, cartoon: 0xe6e6ee, neon: 0x101020 }[kind];
-  b.cone(0, -w / 2, 0, r, r, w, n, 0x1b1b1e, 0x1b1b1e); b.cone(0, -w / 2 - .01, 0, r * .62, r * .62, w + .025, 6, rim, rim);
+export function wheelGeo(kind, tint) {
+  const b = new Builder(), r = .36, w = kind === 'cartoon' ? .34 : .26, n = kind === 'neon' ? 10 : 14, rim = { rally: 0xf2f2ee, cartoon: 0xe6e6ee, neon: 0x101020, parked: tint }[kind === 'neon' ? kind : tint === undefined ? kind : 'parked'];
+  b.cone(0, -w / 2, 0, r, r, w, n, 0x1b1b1e, 0x1b1b1e);
+  if (tint !== undefined && kind !== 'neon') { // five spokes
+    b.cone(0, w / 2 - .02, 0, r * .74, r * .7, .03, n, tint, tint); b.cone(0, w / 2, 0, r * .62, r * .62, .014, n, 0x0c0c0e, 0x0c0c0e);
+    for (let i = 0; i < 5; i++) { const a = i * 1.2566; b.box(Math.sin(a) * .13, w / 2 + .012, Math.cos(a) * .13, .075, .016, .27, tint, { a }); }
+    const g = b.geo(); g.rotateZ(-Math.PI / 2); return g;
+  }
+  b.cone(0, -w / 2 - .01, 0, r * .62, r * .62, w + .025, 6, rim, rim);
   b.box(0, w / 2 + .012, 0, r * 1.15, .012, .07, BLACK); b.box(0, w / 2 + .012, 0, .07, .012, r * 1.15, BLACK);
   const g = b.geo(); g.rotateZ(-Math.PI / 2); return g;
 }
@@ -133,21 +109,18 @@ const WB = { rally: [.8, 1.32, -1.3], cartoon: [.86, 1.42, -1.42], neon: [.88, 1
 export function makeCar(kind, mats, who) { // mats: {body, line}; who: a key of DRIVERS, or nothing for the house car
   const root = new THREE.Group(), body = new THREE.Group(), neon = kind === 'neon', D = DRIVERS[who]; root.add(body);
   const paint = { rally: 0xffffff, cartoon: 0xff4a1c, neon: 0x090618 }[kind], accent = { rally: BLUE, cartoon: 0xfff4e0, neon: 0 }[kind];
-  const plain = D && driverBody(who, false), g = D ? driverBody(who, false, true) : carBody(kind, paint, accent), wg = wheelGeo(kind);
+  const S = SHAPES[who], coach = D && coachwork(who, D.paint, false), plain = coach?.body, g = D ? D.tartan ? tartan(plain, D.paint, 1) : plain.clone() : carBody(kind, paint, accent), wg = wheelGeo(kind, S?.rim);
   if (neon && D) g.attributes.color.array.forEach((v, i, a) => a[i] = D.tartan ? v * .22 : [.004, .002, .02][i % 3]);
   const mesh = new THREE.Mesh(g, mats.body); mesh.castShadow = true; body.add(mesh);
   if (kind === 'cartoon') body.add(new THREE.Mesh(hull(plain || g), outlineMat(0x120818, .0028)));
-  if (neon) body.add(edgesOf(D ? driverBody(who, true) : g, 24, mats.line));
+  if (neon) body.add(edgesOf(D ? driverBody(who, true) : g, D ? 32 : 24, mats.line));
   if (kind === 'rally' && !D) decals(body);
   // lights
   const tail = new THREE.MeshBasicMaterial({ color: 0x8a0d12, fog: false }), lamp = (w, h, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, .06), tail); m.position.set(x, y, z); body.add(m); };
   let wx, zf, zr;
   if (D) {
-    const m = D.m, H = m.L / 2, W = m.W / 2; [wx, zf, zr] = [W - .1, m.zf, m.zr];
-    if (m.tail === 'bar') lamp(W * 1.75, .07, 0, m.belt - .1, -H - .01);
-    else if (m.tail === 'pixel') { for (const s of [-1, 1]) for (let i = 0; i < 4; i++) for (const y of [0, .11]) lamp(.085, .085, s * (W - .16 - i * .11), m.belt - .22 + y, -H - .01); }
-    else for (const s of [-1, 1]) m.tail === 'tall' ? lamp(.14, .5, s * (W - .16), m.belt + .1, -H + .06) : lamp(.36, .16, s * (W - .28), m.belt - .16, -H - .01);
-    if (!neon) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.62, .155), new THREE.MeshBasicMaterial({ map: plate(D.plate) })); p.rotation.y = Math.PI; p.position.set(0, .66, -H - .04); body.add(p); }
+    const H = S.L / 2; [wx, zf, zr] = [S.W / 2 - .13, S.zf, S.zr]; body.add(new THREE.Mesh(coach.tail, tail));
+    if (!neon) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.62, .155), new THREE.MeshBasicMaterial({ map: plate(D.plate) })); p.rotation.y = Math.PI; p.position.set(0, .66, -H - .03); body.add(p); }
     if (D.glow) { // of course it has
       glowT ||= canvasTex(128, 128, (c, w) => { const r = c.createRadialGradient(64, 64, 8, 64, 64, 62); r.addColorStop(0, '#fff'); r.addColorStop(.5, '#777'); r.addColorStop(1, '#000'); c.fillStyle = r; c.fillRect(0, 0, w, w); });
       const u = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 6.6), new THREE.MeshBasicMaterial({ map: glowT, color: D.glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -20 })); u.rotation.x = -Math.PI / 2; u.position.y = .1; if (!neon) root.add(u);
@@ -168,7 +141,7 @@ export function makeCar(kind, mats, who) { // mats: {body, line}; who: a key of 
     update(c, dt) {
       root.position.set(c.x, c.y + .1, c.z);
       root.rotation.set(c.slopeP + (c.grounded ? 0 : c.pitch * .6), c.h, c.slopeR, 'YXZ');
-      const wob = D?.wobble && c.speed > 1 ? Math.sin(performance.now() * .031) * D.wobble : 0, soft = D?.m.soft ?? 1;
+      const wob = D?.wobble && c.speed > 1 ? Math.sin(performance.now() * .031) * D.wobble : 0, soft = D?.soft ?? 1;
       body.rotation.set(c.pitch * soft, 0, c.roll * soft + wob); body.position.y = Math.abs(c.roll) * .25 * soft;
       roll += (c.hand && c.grounded ? 0 : c.vf) * dt / .36;
       const steer = -c.steer * .58 * (c.drifting ? .3 : 1) + (c.drifting ? Math.max(-.42, Math.min(.42, c.slip * .6)) : 0);
