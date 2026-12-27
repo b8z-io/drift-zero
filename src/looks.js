@@ -5,7 +5,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { Builder, hull, canvasTex, holey, outlineMat } from './geo.js';
 import { makeCar, driverBody } from './carmodel.js';
-import { DRIVERS, IDS } from './drivers.js';
+import { DRIVERS, IDS, parked } from './drivers.js';
 import * as L from './layout.js';
 
 const OUT = 0x120818;
@@ -91,12 +91,12 @@ function propGeos(k) {
   g.bin = B(b => { const c = neon ? 0x9d4dff : toon ? 0x3f8f4f : 0x3b4a40; b.cone(0, -.55, 0, .3, .37, .95, neon ? 6 : 10, c, c); if (!neon) b.cone(0, .4, 0, .4, .3, .12, 10, 0x2a2f2c); });
   g.bale = B(b => { if (neon) b.box(0, -.6, 0, 1.3, 1.2, 1.9, 0xffe600); else { b.box(0, -.6, 0, 1.2, .58, 1.9, toon ? 0xffcf4a : 0xd2a94e); b.box(0, 0, 0, 1.14, .56, 1.8, toon ? 0xffd968 : 0xdcb75e); for (const z of [-.5, .5]) b.box(0, -.61, z, 1.24, 1.2, .06, toon ? 0xe05a2a : 0xb0532c); } });
   g.lamp = B(b => { const c = neon ? 0x00e5ff : toon ? 0x4a3a78 : 0x3d4644; b.cone(0, 0, 0, .13, .07, 6.4, 6, c); b.box(0, 6.3, .9, .12, .12, 2, c); b.box(0, 6.2, 1.8, .34, .12, .8, neon ? 0xffffff : 0xfff0b8); });
-  for (const id of IDS) { g['car-' + id] = driverBody(id, neon); if (neon) continue; const w = new Builder(); for (const x of [-.82, .82]) for (const z of [-1.35, 1.35]) w.box(x, .02, z, .26, .66, .62, 0x18181a); const a = g['car-' + id], e = w.geo(); for (const n of ['position', 'uv', 'color', 'normal']) { const A = a.attributes[n], E = e.attributes[n], z = new Float32Array(A.array.length + E.array.length); z.set(A.array); z.set(E.array, A.array.length); a.setAttribute(n, new THREE.BufferAttribute(z, A.itemSize)); } }
+  for (const id of IDS) { g['car-' + id] = driverBody(id, neon, true); if (neon) continue; const w = new Builder(); for (const x of [-.82, .82]) for (const z of [-1.35, 1.35]) w.box(x, .02, z, .26, .66, .62, 0x18181a); const a = g['car-' + id], e = w.geo(); for (const n of ['position', 'uv', 'color', 'normal']) { const A = a.attributes[n], E = e.attributes[n], z = new Float32Array(A.array.length + E.array.length); z.set(A.array); z.set(E.array, A.array.length); a.setAttribute(n, new THREE.BufferAttribute(z, A.itemSize)); } }
   return g;
 }
 function makeProps(kind, scene, mat, state) {
   const geos = propGeos(kind), sets = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), V = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3();
-  state.forEach((p, i) => (sets[p.type === 'car' ? 'car-' + IDS[p.c % 5] : p.type] ||= { list: [] }).list.push(i));
+  state.forEach((p, i) => (sets[p.type === 'car' ? 'car-' + parked(p.c) : p.type] ||= { list: [] }).list.push(i));
   for (const t in sets) {
     const s = sets[t], n = s.list.length; s.mesh = new THREE.InstancedMesh(geos[t], mat, n); s.mesh.castShadow = true; s.mesh.frustumCulled = false; scene.add(s.mesh);
     if (kind === 'cartoon') { s.out = new THREE.InstancedMesh(hull(geos[t]), outlineMat(OUT, .0022), n); s.out.frustumCulled = false; s.out.instanceMatrix = s.mesh.instanceMatrix; scene.add(s.out); }

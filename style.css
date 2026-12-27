@@ -61,3 +61,6 @@ body:not(.playing) :is(#hud,#pad,#pedals,#tools),.playing #menu{display:none}
 @media(max-width:700px){#coach{top:calc(var(--t) + 62px);width:auto;right:var(--r)}.training #speed{display:none}.training #cue{top:36%}.training #say{top:43%}}
 @media(max-width:460px){.training #track{left:calc(var(--l) + 100px);top:calc(100% - var(--b) - 225px)}}
 @media(max-height:460px){#cue,.training #cue{top:calc(var(--t) + 62px);left:46%}#coach p{font-size:15px;min-height:0;margin:2px 0 5px}#lbtns{margin-top:6px}#coach{padding:8px 12px;width:min(400px,46%)}h1{font-size:46px}#menu{gap:8px}#go,#train{height:52px}#cars button,#picks button{height:44px}.training #track{top:calc(100% - var(--b) - 60px)}}
+#cars button{height:42px;padding:0 11px 0 8px;font-size:17px}#cars{gap:7px}
+@media(max-width:460px){#cars button{font-size:16px;padding:0 9px 0 7px;gap:6px}#cars i{width:18px;height:18px}h1{font-size:54px}}
+@media(max-height:460px){#cars button{height:40px;font-size:16px}h1{font-size:40px}}

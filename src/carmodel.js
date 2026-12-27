@@ -41,7 +41,23 @@ export function carBody(kind, paint, accent = 0xffffff) {
   return b.geo();
 }
 // ---------- the office car park ----------
-export function driverBody(id, neon) {
+// Split every painted panel along the stripe edges, so tartan needs no texture and works on instanced parked cars too.
+const SETT = [[0, 0], [.1, 1], [.24, 0], [.3, 2], [.325, 0], [.37, 1], [.51, 0]], REP = .56; // [start, thread]
+function tartan(g, paint, dim) {
+  const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, base = new THREE.Color(paint), pos = [], nor = [], col = [], uv = [];
+  const T = { 0: base, 1: new THREE.Color(0x0c4a2a), 2: new THREE.Color(0xffd23a), 3: new THREE.Color(0x3a1512) }, thread = v => { const f = ((v % REP) + REP) % REP; let t = 0; for (const [s, k] of SETT) if (f >= s) t = k; return t; };
+  const clip = (poly, a, v, keep) => { const o = []; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], d = (p[a] - v) * keep, e = (q[a] - v) * keep; if (d >= 0) o.push(p); if (d * e < 0) { const t = d / (d - e); o.push(p.map((x, j) => x + (q[j] - x) * t)); } }); return o; };
+  const slice = (poly, a) => { const lo = Math.min(...poly.map(p => p[a])), hi = Math.max(...poly.map(p => p[a])), cuts = [lo]; for (let r = Math.floor(lo / REP); r <= Math.ceil(hi / REP); r++) for (const [s] of SETT) { const v = r * REP + s; if (v > lo + 1e-4 && v < hi - 1e-4) cuts.push(v); } cuts.push(hi); return cuts.slice(1).map((v, i) => [clip(clip(poly, a, cuts[i], 1), a, v, -1), thread((v + cuts[i]) / 2)]).filter(x => x[0].length > 2); };
+  const put = (poly, n, c) => { for (let i = 1; i < poly.length - 1; i++) for (const p of [poly[0], poly[i], poly[i + 1]]) { pos.push(...p); nor.push(...n); col.push(c.r * dim, c.g * dim, c.b * dim); uv.push(.5, .5); } };
+  for (let i = 0; i < P.length; i += 9) {
+    const tri = [0, 3, 6].map(k => [P[i + k], P[i + k + 1], P[i + k + 2]]), n = [N[i], N[i + 1], N[i + 2]], c = new THREE.Color(C[i], C[i + 1], C[i + 2]);
+    if (Math.abs(c.r - base.r) + Math.abs(c.g - base.g) + Math.abs(c.b - base.b) > .004) { put(tri, n, c); continue; }
+    const ab = n.map(Math.abs), ax = ab[0] > .6 ? [2, 1] : ab[1] > .6 ? [2, 0] : [0, 1];
+    for (const [strip, k1] of slice(tri, ax[0])) for (const [cell, k2] of slice(strip, ax[1])) put(cell, n, k1 === 2 || k2 === 2 ? T[2] : k1 && k2 ? T[1] : k1 || k2 ? T[3] : T[0]);
+  }
+  const o = new THREE.BufferGeometry(); for (const [k, a, s] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['uv', uv, 2]]) o.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); return o;
+}
+export function driverBody(id, neon, finish) {
   const d = DRIVERS[id], m = d.m, b = new Builder(), P = neon ? d.neon : d.paint, C = neon ? 0x090618 : m.clad ? 0x222327 : P, H = m.L / 2, W = m.W / 2, B = m.belt, R = m.roof, hood = m.hood, dark = neon ? 0x15102a : BLACK;
   b.loft([ring(-H, W - .12, .42, W - .02, .72, W - .08, B - .05), ring(-H + .22, W - .05, .3, W, .72, W - .05, B), ring(-.2, W - .05, .27, W, .7, W - .06, B), ring(m.ws, W - .05, .27, W, .68, W - .08, B - .03), ring(H - .4, W - .06, .29, W - .02, .62, W - .12, hood), ring(H, W - .2, .36, W - .12, .56, W - .2, hood - .14)], P);
   b.loft([ring(-H + .07, W - .1, B - .06, W - .12, B, W - .16, B + .02), ring(-H + m.rake, W - .08, B - .06, W - .16, R - .22, W - .26, R), ring(m.rf, W - .08, B - .06, W - .16, R - .22, W - .26, R - .01), ring(m.ws + .02, W - .1, B - .08, W - .14, B - .02, W - .18, B)], (k, i) => i === 3 && k === 1 ? (neon ? P : m.roofCol ?? P) : i === 0 ? dark : neon ? 0x0c0a20 : GLASS);
@@ -68,11 +84,31 @@ export function driverBody(id, neon) {
     b.box(-.35, .5, -H - .005, .5, .13, .06, rust); b.box(.42, .47, H + .01, .1, .34, .07, 0xc9c9c4, { a: 0 }); b.box(.25, B + .02, -H + .12, .09, .5, .06, 0xb9b9b4); // gaffer tape
     b.box(-.5, .24, -H - .1, .1, .1, .3, 0x3a3a3c);
   }
-  return b.geo();
+  const ink = c => neon ? P : c;
+  if (id === 'andyk' && !neon) { // every bollard in Chichester has a bit of this car on it
+    for (const [x, y, z, w, l] of [[W, .46, 1.75, .04, .5], [-W, .42, -1.8, .04, .45], [W, .5, -.6, .03, .7]]) b.box(x - Math.sign(x) * .02, y, z, w, .1, l, 0xd9dde2);
+    b.box(.62, .5, -H - .005, .3, .12, .06, 0xffc400); b.box(-.4, .36, H + .03, .5, .14, .06, 0x24262a);
+  }
+  if (id === 'dan') { // the roof box
+    b.loft([ring(-1.35, .3, R + .1, .36, R + .2, .28, R + .3), ring(-1.1, .36, R + .08, .42, R + .22, .34, R + .4), ring(.35, .36, R + .08, .42, R + .2, .32, R + .36), ring(.75, .22, R + .1, .28, R + .16, .18, R + .22)], ink(0x3b3e44));
+    if (!neon) { b.box(-.5, B + .1, -H + .2, .26, .26, .05, 0xffd400); b.box(-.5, B + .2, -H + .17, .16, .04, .05, 0x111111); }
+  }
+  if (id === 'gabriel' && !neon) for (const s of [-1, 1]) { b.box(s * (W - .03), B - .01, -.1, .04, .035, 2.3, 0xffffff); b.box(s * (W - .01), .34, 0, .05, .04, 1.4, 0xffffff); }
+  if (id === 'jack') { // match day
+    const ball = (x, y, z, r) => { for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI, c = (i + 1) / 5 * Math.PI; b.cone(x, y - Math.cos(a) * r, z, Math.max(.001, Math.sin(a) * r), Math.max(.001, Math.sin(c) * r), (Math.cos(a) - Math.cos(c)) * r, 7, ink(i % 2 ? 0x17181c : 0xffffff), undefined, i * .4); } };
+    ball(-.28, R + .22, -.75, .2); ball(.26, R + .22, -.95, .2); ball(.02, R + .22, -.4, .2);
+    if (!neon) { b.box(0, R + .03, -.7, 1.1, .05, .06, 0xb9bdc4); b.box(0, R + .03, -.15, 1.1, .05, .06, 0xb9bdc4); [.2, .26, .15, .12].forEach((h, i) => b.box(.55 - i * .1, B + .06, -H + .16, .05, h, .05, 0xffffff)); }
+  }
+  if (id === 'luke') {
+    for (const s of [-1, 1]) b.box(s * .55, R - .06, zr - .16, .06, .24, .24, ink(BLACK)); b.box(0, R + .18, zr - .22, W * 1.75, .05, .34, ink(BLACK));
+    b.box(0, .16, H - .04, W * 1.8, .07, .3, ink(0xd3202a));
+    if (!neon) for (const s of [-1, 1]) { b.box(s * .24, hood - .02, 1.3, .16, .05, .95, 0xd3202a); b.box(s * .24, R, -.6, .16, .03, 1.1, 0xd3202a); b.box(s * W * .985, .18, 0, .1, .1, 1.7, 0xd3202a); b.box(s * .5, .26, -H - .06, .2, .16, .22, 0xc9ccd2); }
+  }
+  const g = b.geo(); return DRIVERS[id].tartan && finish ? tartan(g, P, neon ? .3 : 1) : g;
 }
 const plates = {};
 function plate(text) { return plates[text] ||= canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#f7c600'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.font = '52px Barlow'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 4); }); }
-let logoT, sevenT;
+let logoT, sevenT, glowT;
 const paintLogo = (c, w, h, box) => { c.clearRect(0, 0, w, h); const k = Math.min(w * .94 / box[2], h * .94 / box[3]); c.translate((w - box[2] * k) / 2, (h - box[3] * k) / 2); c.scale(k, k); for (const [p, f] of [['blue', '#50C8F0'], ['green', '#1EC350'], ['name', '#000000']]) { if (p === 'name' && box[2] < 400) continue; c.fillStyle = f; c.fill(new Path2D(LOGO[p])); } };
 function decals(body) {
   logoT ||= canvasTex(1024, 160, (c, w, h) => paintLogo(c, w, h, [0, 0, LOGO.w, LOGO.h])); sevenT ||= canvasTex(256, 256, (c, w, h) => paintLogo(c, w, h, [0, 0, 280.4, 279.2]));
@@ -97,10 +133,10 @@ const WB = { rally: [.8, 1.32, -1.3], cartoon: [.86, 1.42, -1.42], neon: [.88, 1
 export function makeCar(kind, mats, who) { // mats: {body, line}; who: a key of DRIVERS, or nothing for the house car
   const root = new THREE.Group(), body = new THREE.Group(), neon = kind === 'neon', D = DRIVERS[who]; root.add(body);
   const paint = { rally: 0xffffff, cartoon: 0xff4a1c, neon: 0x090618 }[kind], accent = { rally: BLUE, cartoon: 0xfff4e0, neon: 0 }[kind];
-  const g = D ? driverBody(who, false) : carBody(kind, paint, accent), wg = wheelGeo(kind);
-  if (neon && D) g.attributes.color.array.forEach((v, i, a) => a[i] = [.004, .002, .02][i % 3]);
+  const plain = D && driverBody(who, false), g = D ? driverBody(who, false, true) : carBody(kind, paint, accent), wg = wheelGeo(kind);
+  if (neon && D) g.attributes.color.array.forEach((v, i, a) => a[i] = D.tartan ? v * .22 : [.004, .002, .02][i % 3]);
   const mesh = new THREE.Mesh(g, mats.body); mesh.castShadow = true; body.add(mesh);
-  if (kind === 'cartoon') body.add(new THREE.Mesh(hull(g), outlineMat(0x120818, .0028)));
+  if (kind === 'cartoon') body.add(new THREE.Mesh(hull(plain || g), outlineMat(0x120818, .0028)));
   if (neon) body.add(edgesOf(D ? driverBody(who, true) : g, 24, mats.line));
   if (kind === 'rally' && !D) decals(body);
   // lights
@@ -109,8 +145,13 @@ export function makeCar(kind, mats, who) { // mats: {body, line}; who: a key of 
   if (D) {
     const m = D.m, H = m.L / 2, W = m.W / 2; [wx, zf, zr] = [W - .1, m.zf, m.zr];
     if (m.tail === 'bar') lamp(W * 1.75, .07, 0, m.belt - .1, -H - .01);
+    else if (m.tail === 'pixel') { for (const s of [-1, 1]) for (let i = 0; i < 4; i++) for (const y of [0, .11]) lamp(.085, .085, s * (W - .16 - i * .11), m.belt - .22 + y, -H - .01); }
     else for (const s of [-1, 1]) m.tail === 'tall' ? lamp(.14, .5, s * (W - .16), m.belt + .1, -H + .06) : lamp(.36, .16, s * (W - .28), m.belt - .16, -H - .01);
     if (!neon) { const p = new THREE.Mesh(new THREE.PlaneGeometry(.62, .155), new THREE.MeshBasicMaterial({ map: plate(D.plate) })); p.rotation.y = Math.PI; p.position.set(0, .66, -H - .04); body.add(p); }
+    if (D.glow) { // of course it has
+      glowT ||= canvasTex(128, 128, (c, w) => { const r = c.createRadialGradient(64, 64, 8, 64, 64, 62); r.addColorStop(0, '#fff'); r.addColorStop(.5, '#777'); r.addColorStop(1, '#000'); c.fillStyle = r; c.fillRect(0, 0, w, w); });
+      const u = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 6.6), new THREE.MeshBasicMaterial({ map: glowT, color: D.glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -20 })); u.rotation.x = -Math.PI / 2; u.position.y = .1; if (!neon) root.add(u);
+    }
   } else {
     const yz = { rally: [.82, -2.02], cartoon: [.8, -2.29], neon: [.74, -2.24] }[kind]; [wx, zf, zr] = WB[kind];
     for (const s of [-1, 1]) lamp(neon ? .62 : .4, neon ? .07 : .17, s * (neon ? .42 : .56), ...yz);

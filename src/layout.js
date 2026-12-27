@@ -1,4 +1,5 @@
 // The map: one layout, shared by all three looks. Metres, y up, heading 0 = +z.
+import { DRIVERS, parked } from './drivers.js';
 export const HALF = 292;            // drivable half-size
 export const TOWN = 112;            // town tarmac half-size
 export const PAN = { x: -212, z: 200, r: 36 }; // skidpan
@@ -99,7 +100,7 @@ export function surfaceAt(x, z) {
 
 // ---------- town ----------
 export const blocks = [], buildings = [], trees = [], props = [], signs = [];
-const addProp = (type, x, z, a = 0, c = 0) => props.push({ type, x, z, a, c });
+const addProp = (type, x, z, a = 0, c = 0) => { if (type === 'car' && DRIVERS[parked(c)].parks === 'badly') { a += .75; x += 1.1; z += .9; } props.push({ type, x, z, a, c }); };
 for (const bx of [-70, 0, 70]) for (const bz of [-70, 0, 70]) {
   const kind = bx === 0 && bz === 0 ? 'lot' : bx === 70 && bz === -70 ? 'park' : 'built';
   blocks.push({ x: bx, z: bz, r: 28, kind });

@@ -8,7 +8,7 @@ import { groundH, roads } from './layout.js';
 import { rally, cartoon, neon } from './looks.js';
 import { hole } from './geo.js';
 import { Skids, Puffs, Guide } from './fx.js';
-import { DRIVERS, HOUSE, IDS } from './drivers.js';
+import { DRIVERS, HOUSE, parked } from './drivers.js';
 import { Trainer, LESSONS } from './training.js';
 import { Sound } from './audio.js';
 import { makeInput } from './input.js';
@@ -96,11 +96,11 @@ function events(now) {
     if (e.t === 'crash' && now - lastHit > 250) {
       lastHit = now; sound.hit(e.f); cam.shake = Math.min(1.6, e.f * .06); if (playing) navigator.vibrate?.(Math.min(80, e.f * 4)); if (e.x) puffs.burst('spark', e.x, car.y + .6, e.z, Math.min(26, 6 + e.f | 0), 9);
       if (training && e.f > 5) coach.touched();
-      if (e.f > 7 && playing) { const lost = score.bust(); if (lost > 100) say(`BINNED IT −${fmt(lost)}`, 'bad'); }
+      if (e.f > 7 && playing) { const lost = score.bust(); if (lost > 100) say(`${car.spec.bust || 'BINNED IT'} −${fmt(lost)}`, 'bad'); }
     } else if (e.t === 'smash') {
       sound.hit(e.f * .6); puffs.burst('bits', e.x, car.y + .5, e.z, 12, 8); cam.shake = Math.max(cam.shake, e.f * .02);
       if (training) coach.touched();
-      if (e.first && playing && !training) { score.bonus(e.type === 'car' ? 200 : 50); if (!score.active) say(`${e.type === 'car' ? DRIVERS[IDS[e.c % 5]].name.toUpperCase() + '’S ' + DRIVERS[IDS[e.c % 5]].car.split(' ').slice(1).join(' ').toUpperCase() : NAMES[e.type]} +${e.type === 'car' ? 200 : 50}`); }
+      if (e.first && playing && !training) { score.bonus(e.type === 'car' ? 200 : 50); if (!score.active) say(`${e.type === 'car' ? DRIVERS[parked(e.c)].name.toUpperCase() + '’S ' + DRIVERS[parked(e.c)].car.split(' ').slice(1).join(' ').toUpperCase() : NAMES[e.type]} +${e.type === 'car' ? 200 : 50}`); }
     } else if (e.t === 'land') {
       if (e.air > .45 && playing && !training) { const n = Math.round(e.air * 30) * 10; score.bonus(n); say(`AIR ${e.air.toFixed(1)}s +${n}`); }
       if (e.air > .15) { sound.hit(e.f * .8); cam.shake = Math.min(.9, e.f * .06); for (let i = 0; i < 10; i++) puffs.add(car.surface === 'tarmac' ? 'smoke' : 'dust', car.x, car.y + .2, car.z, (Math.random() - .5) * 9, 1, (Math.random() - .5) * 9, .8, .6, 1.6); }
@@ -151,6 +151,7 @@ function tick(dt, now) {
   }
   events(now); tyres(dt); puffs.update(dt, look.puff); if (training) drawCoach(mine);
   if (car.spec.smoke && Math.random() < dt * (4 + car.throttle * 14)) { const s = Math.sin(car.h), c = Math.cos(car.h); puffs.add('soot', car.x - s * 2.3 - c * .5, car.y + .4, car.z - c * 2.3 + s * .5, car.vx * .4, .7, car.vz * .4, .35, .9, 1.3); }
+  if (car.spec.shine && Math.random() < dt * 5) puffs.add('glint', car.x + (Math.random() - .5) * 2.4, car.y + 1 + Math.random() * .6, car.z + (Math.random() - .5) * 2.4, car.vx, .2, car.vz, .5, .3, -.4);
   look.cars.car.update(car, dt); look.props(); look.sun(car.x, car.y, car.z); look.tick?.(now / 1000, car); moveCam(dt); sound.update(car, !playing);
   if ((frames++ & 3) === 0) { put('spd', Math.round(car.speed * 2.9)); put('total', fmt(score.total)); put('best', fmt(score.best)); }
   hud.run.classList.toggle('on', score.active && score.run > 15); if (score.active) { put('pts', fmt(Math.round(score.run))); put('mul', '×' + score.mult); hud.bar.style.transform = `scaleX(${Math.max(0, Math.min(1, score.grace / 1.3))})`; }
