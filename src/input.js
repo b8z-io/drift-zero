@@ -13,7 +13,7 @@ export function makeInput(els) {
   pedals.addEventListener('pointerdown', e => { pedals.setPointerCapture?.(e.pointerId); touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); eval_(); e.preventDefault(); });
   pedals.addEventListener('pointermove', e => { if (touches.has(e.pointerId)) { touches.set(e.pointerId, { x: e.clientX, y: e.clientY }); eval_(); } });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pedals.addEventListener(t, e => { if (touches.delete(e.pointerId)) eval_(); });
-  addEventListener('keydown', e => { keys[e.code] = true; if (/Arrow|Space/.test(e.code)) e.preventDefault(); }); addEventListener('keyup', e => keys[e.code] = false);
+  addEventListener('keydown', e => { if (e.target.closest?.('input,textarea,select,dialog')) return; keys[e.code] = true; if (/Arrow|Space/.test(e.code)) e.preventDefault(); }); addEventListener('keyup', e => keys[e.code] = false);
   inp.release = () => { touches.clear(); for (const k in keys) keys[k] = false; steerId = null; tx = 0; track.classList.remove('on'); track.style.left = track.style.top = ''; knob.style.transform = 'translate(-50%,-50%)'; eval_(); };
   inp.range = RANGE; let ks = 0;
   inp.read = dt => {

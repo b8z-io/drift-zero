@@ -1,11 +1,12 @@
+import { screens } from './layout.js';
 // All synthesised. No samples, no downloads.
 export class Sound {
-  constructor() { this.muted = false; }
+  constructor() { this.muted = false; this.volume = .75; this.oldThrottle = 0; this.popAt = 0; }
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
     const c = this.ctx = new C(), G = (v, to) => { const g = c.createGain(); g.gain.value = v; g.connect(to); return g; };
-    const comp = c.createDynamicsCompressor(); comp.connect(c.destination); this.master = G(this.muted ? 0 : .75, comp);
+    const comp = c.createDynamicsCompressor(); comp.connect(c.destination); this.master = G(this.muted ? 0 : this.volume, comp);
     const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; this.buf = buf;
     const N = (type, f, q) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = G(0, this.master); s.connect(fl); fl.connect(g); s.start(); return { f: fl, g }; };
     this.eg = G(0, this.master); this.ef = c.createBiquadFilter(); this.ef.type = 'lowpass'; this.ef.Q.value = 2;
@@ -13,7 +14,8 @@ export class Sound {
     this.osc = [0, 1, 2].map(i => { const o = c.createOscillator(), g = G(.3, this.ef); o.connect(g); o.start(); return { o, g }; });
     this.am = c.createOscillator(); this.amg = G(0, this.eg.gain); this.am.connect(this.amg); this.am.start();
     this.sq = N('bandpass', 900, 7); this.sq2 = N('bandpass', 1500, 11); this.dirt = N('bandpass', 420, .7); this.wind = N('lowpass', 500, .5);
-    this.gear = 1; this.setLook('rally');
+    this.venue = N('lowpass', 150, 1); this.pan = c.createStereoPanner?.(); if (this.pan) { this.venue.g.disconnect(); this.venue.g.connect(this.pan); this.pan.connect(this.master); }
+    this.gear = 1; this.setLook(this.look || 'rally');
   }
   setCar(k) { this.car = k; this.setLook(this.look || 'rally'); }
   get voice() { return this.car === 'ev' ? 'neon' : this.car ? this.car : this.look; }
@@ -22,9 +24,16 @@ export class Sound {
     const T = { rally: ['sawtooth', 'square', 'sawtooth'], cartoon: ['sawtooth', 'triangle', 'square'], neon: ['sine', 'triangle', 'sine'], petrol: ['sawtooth', 'triangle', 'sawtooth'], diesel: ['square', 'sawtooth', 'square'] }[this.voice];
     this.osc.forEach((o, i) => o.o.type = T[i]);
   }
-  mute(m) { this.muted = m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : .75, this.ctx.currentTime, .03); }
+  mute(m) { this.muted = m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : this.volume, this.ctx.currentTime, .03); }
+  preferences(p) { this.volume = p.volume; this.mute(this.muted); }
+  landing(force) { this.noise(Math.min(.45, force * .025), 90, .25); this.tone(65, 28, .15, Math.min(.35, force * .018), 'sine'); }
   update(c, paused) {
     if (!this.ctx) return; const t = this.ctx.currentTime, S = (p, v, k = .05) => p.setTargetAtTime(v, t, k), v = Math.abs(c.vf);
+    if (!paused && this.voice === 'rally' && this.oldThrottle && !c.throttle && this.rpm > .5 && t - this.popAt > .7) { this.noise(.16, 230, .07); this.popAt = t; }
+    this.oldThrottle = c.throttle;
+    let near = null, distance = 65; for (const q of screens) { const d = Math.hypot(q.x - c.x, q.z - c.z); if (d < distance) { distance = d; near = q; } }
+    S(this.venue.g.gain, paused || !near ? 0 : .055 * (1 - distance / 65));
+    if (near && this.pan) { const dx = near.x - c.x, dz = near.z - c.z; S(this.pan.pan, Math.max(-1, Math.min(1, (dx * Math.cos(c.h) - dz * Math.sin(c.h)) / Math.max(8, distance)))); }
     const tops = [0, 11, 19, 28, 60]; while (this.gear < 4 && v > tops[this.gear]) this.gear++; while (this.gear > 1 && v < tops[this.gear - 1] - 2.5) this.gear--;
     const lo = tops[this.gear - 1], hi = Math.min(42, tops[this.gear]); let rpm = this.gear === 1 ? v / hi : .42 + .58 * (v - lo) / (hi - lo);
     if (c.drifting) rpm = Math.min(1, rpm * .7 + .38 * c.throttle); if (!c.grounded) rpm = Math.min(1.05, rpm + .3 * c.throttle); this.rpm = Math.max(.08, rpm);

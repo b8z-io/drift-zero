@@ -17,6 +17,9 @@
   <div id="run"><b id="pts">0</b><em id="mul">×1</em><div id="barw"><div id="bar"></div></div></div>
   <div id="say" role="status"></div>
   <div id="cue"></div>
+  <div id="activity-hud"><b id="clock"></b><span id="objective"></span><span id="cargo"></span></div>
+  <div id="navigation" hidden><b id="nav-arrow">↑</b><span id="nav-text"></span></div>
+  <div id="unlock-hud"></div><div id="combo-pulse"></div>
 </div>
 <div id="pad" aria-label="Steering: slide left or right"><div id="track"><div id="ghost"></div><div id="knob"></div></div></div>
 <div id="pedals">
@@ -27,8 +30,8 @@
 <nav id="tools">
   <button id="reset" aria-label="Put the car back on the road"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4.5h4.5"/></svg></button>
   <button id="mute" aria-label="Mute sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h3.5l4.5 4V6L7.5 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M4 4l16 16"/></svg></button>
-  <button id="menubtn" aria-label="Menu: change car, training"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <button id="mode">Mode</button>
+  <button id="menubtn" aria-label="Pause and settings"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button id="stunts-open" aria-label="Open stunt book">Stunts</button><button id="mode">Mode</button>
 </nav>
 <section id="coach">
   <b id="ltitle"></b><p id="lsay"></p>
@@ -41,9 +44,48 @@
   <div id="picks"><button data-pick="rally">Rally</button><button data-pick="cartoon">Cartoon</button><button data-pick="neon">Neon</button></div>
   <div id="cars" aria-label="Choose a car"><button data-car="house"><i style="background:linear-gradient(100deg,#50c8f0 50%,#1ec350 50%)"></i><span id="housecar">7thSense</span></button><button data-car="andy"><i style="background:#101114"></i>Andy</button><button data-car="tim"><i style="background:#8b9094"></i>Tim</button><button data-car="david"><i style="background:#1f56b8"></i>David</button><button data-car="brandon"><i style="background:#f26a1b"></i>Brandon</button><button data-car="voy"><i style="background:#c3c8ce"></i>Voy</button><button data-car="andyk"><i style="background:#1e6fd0"></i>Andy K</button><button data-car="dan"><i style="background:#121316"></i>Dan</button><button data-car="gabriel"><i style="background:#d5dae0"></i>Gabriel</button><button data-car="anton"><i style="background:repeating-linear-gradient(0deg,#0c4a2ab0 0 5px,#0000 5px 10px),repeating-linear-gradient(90deg,#0c4a2ab0 0 5px,#0000 5px 10px),#c2181e"></i>Anton</button><button data-car="jack"><i style="background:#14234f"></i>Jack</button><button data-car="luke"><i style="background:#35393f"></i>Luke</button></div>
   <div id="carline"><b id="carname"></b> <span id="carnote"></span></div>
+  <div id="activities" aria-label="Choose activity">
+    <button data-activity="free" aria-pressed="true">Free roam</button><button data-activity="attack">60s attack</button><button data-activity="mission">Save the show</button><button data-activity="convoy">Ghost convoy</button>
+  </div>
+  <label id="missionpick" hidden>Call sheet <select id="mission-index"><option value="0">Five Minutes to Doors</option><option value="1">Where’s the Dongle?</option><option value="2">It Worked in Rehearsal</option></select></label>
+  <p id="activity-note">Explore, drift and discover stunts to bring the town’s light show to life.</p>
+  <p id="car-record" aria-live="polite"></p>
   <div id="starts"><button id="go">Drive</button><button id="train">Training</button></div>
+  <div id="menu-extra"><button id="workshop-open">Car workshop</button><button id="settings-open">Settings</button><button id="stunts-menu">Stunt book</button></div>
+  <p id="keys">WASD / arrows: drive · Space: handbrake · R: recover · M: look · Esc: pause</p>
 </main>
+<dialog id="settings" class="panel">
+ <div class="panel-head"><h2>Pit settings</h2><button data-close="settings" aria-label="Close settings">×</button></div>
+ <label>Graphics <select id="pref-graphics"><option value="auto">Automatic</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+ <label>Camera <select id="pref-camera"><option value="cinematic">Cinematic</option><option value="steady">Steady chase</option></select></label>
+ <label>Steering sensitivity <input id="pref-sensitivity" type="range" min="0.6" max="1.6" step="0.1"></label>
+ <label>Sound volume <input id="pref-volume" type="range" min="0" max="1" step="0.05"></label>
+ <label><input id="pref-motion" type="checkbox"> Reduced motion and camera shake</label>
+ <label><input id="pref-bloom" type="checkbox"> Neon bloom</label><label><input id="pref-trails" type="checkbox"> Speed trails</label>
+ <label><input id="pref-rain" type="checkbox"> Neon rain and stylised road reflections</label><label><input id="pref-ghosts" type="checkbox"> Replay ghosts (always on for convoy)</label>
+ <label><input id="pref-commentary" type="checkbox"> Show-crew commentary (device voice)</label>
+ <div class="actions"><button data-close="settings">Resume / close</button><button id="settings-garage">Garage / change car</button></div>
+ <p id="quality-status"></p><p class="muted">Rain is cosmetic. Handling stays the same. Reduced motion removes slow motion, shakes and combo pulses.</p>
+</dialog>
+<dialog id="stunt-book" class="panel"><div class="panel-head"><h2>Stunt book</h2><button data-close="stunt-book" aria-label="Close stunt book">×</button></div><p id="stunt-progress"></p><div id="stunt-list"></div><button id="nav-clear">Clear guidance</button></dialog>
+<dialog id="results" class="panel"><h2 id="result-title">Run complete</h2><p id="result-note"></p><dl id="result-stats"></dl><div class="actions"><button id="retry">Try again</button><button id="result-menu">Garage</button></div></dialog>
+<dialog id="workshop" class="panel wide">
+ <div class="panel-head"><h2>Office car workshop</h2><button data-close="workshop" aria-label="Close workshop">×</button></div>
+ <p>Put the rest of the car park in the game. Build a stylised car, give it a gentle roasting, then take it for a spin.</p>
+ <div class="workshop-layout"><form id="car-form">
+ <label>Driver <input name="name" maxlength="32" required placeholder="Who’s driving?"></label>
+ <label>Car <input name="car" maxlength="60" required placeholder="Make and model"></label>
+ <div class="field-row"><label>Body <select name="body"><option value="hatchback">Hatchback</option><option value="saloon">Saloon</option><option value="estate">Estate</option><option value="suv">SUV</option><option value="coupe">Coupe</option><option value="van">Van</option></select></label><label>Paint <input name="colour" type="color" value="#3b8dff"></label></div>
+ <label>Engine <select name="sound"><option value="petrol">Petrol</option><option value="diesel">Diesel</option><option value="ev">Electric</option><option value="rally">Rally</option></select></label>
+ <label>Quirks <input name="quirks" maxlength="160" placeholder="Always late, cable hoarder, spotless paint…"></label>
+ <div class="field-row"><label><input name="spoiler" type="checkbox"> Spoiler</label><label><input name="roofRack" type="checkbox"> Roof rack</label></div>
+ <div class="actions"><button type="submit">Build preview</button><button type="button" id="ai-build" hidden>AI design</button></div>
+ </form><div><canvas id="car-preview" hidden aria-label="Rotating preview of your custom car"></canvas><p id="design-description">Your new motor goes here.</p><button id="save-car" disabled>Add to fleet</button></div></div>
+ <p id="workshop-status" role="status"></p>
+ <details><summary>Share or import a car</summary><p>Designs are saved on this device. Copy a share code to send someone your car.</p><label>Car share code <textarea id="car-share" rows="3" maxlength="4096"></textarea></label><div class="actions"><button id="share-car">Get share code</button><button id="import-car">Preview share code</button></div></details>
+ <div id="custom-fleet"></div>
+</dialog>
 <div id="load">Warming the tyres</div>
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/boot.js"></script>
 </body>
 </html>

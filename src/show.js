@@ -130,10 +130,13 @@ export function dress(kind, scene, { mk, lines, flat }) {
   const signM = holey(new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(1024, 256, (c, w, h) => { const bg = neon ? '#000' : '#fff'; c.fillStyle = bg; c.fillRect(0, 0, w, h); drawLogo(c, 152, 34, 720, neon ? '#fff' : '#000'); c.fillStyle = neon ? '#fff' : '#000'; c.font = '62px Barlow'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('GYMKHANA', w / 2, 204); }) }));
   for (const [x, z, a] of [[x1 + .15, S.z, Math.PI / 2], [x0 - .15, S.z, -Math.PI / 2], [S.x + 8, z1 + .15, 0]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(18, 4.5), signM); m.position.set(x, 11.4, z); m.rotation.y = a; outer.add(m); }
 
+  show.mats = mats;
   let blink = 0; const tint = new THREE.Color();
   show.tick = (t, car) => {
+    for (const [ch, m] of Object.entries(mats)) if (ch !== 'live') m.map = channels[show.finale ? 'art' : ch].tex;
+    throwM.opacity = (neon ? .16 : toon ? .2 : .13) * (show.finale ? 1.5 : 1);
     outer.visible = !L.inShed(car.x, car.z); waterT.offset.y = -t * .12; const b = Math.floor(t * 2.6) % 2; if (b !== blink) { blink = b; sm.map.offset.x = b * .5; }
-    let any = false; beams.forEach((q, i) => { if (Math.hypot(q.x - car.x, q.z - car.z) > 95 && show.ready) return; any = true; pars.setColorAt(i, tint.set(PAL[i % 5]).multiplyScalar(Math.max(0, Math.min(1, (Math.hypot(q.x - car.x + Math.sin(car.h) * 5, q.z - car.z + Math.cos(car.h) * 5) - 7) / 9)))); const p = t * .9 + q.k * 1.7; pars.setMatrixAt(i, M.compose(P1.set(q.x, q.y, q.z), Q.setFromEuler(E.set(Math.sin(p) * .55, q.a, Math.cos(p * .8) * .6, 'YXZ')), S1.set(1, q.len, 1))); }); S1.set(1, 1, 1); if (any) pars.instanceMatrix.needsUpdate = pars.instanceColor.needsUpdate = true; show.ready = true;
+    let any = false; beams.forEach((q, i) => { if (Math.hypot(q.x - car.x, q.z - car.z) > 95 && show.ready) return; any = true; pars.setColorAt(i, tint.set(PAL[i % 5]).multiplyScalar(Math.max(0, Math.min(1, (Math.hypot(q.x - car.x + Math.sin(car.h) * 5, q.z - car.z + Math.cos(car.h) * 5) - 7) / 9)))); const p = t * (show.finale ? 1.2 : .9) + q.k * (show.finale ? .22 : 1.7); pars.setMatrixAt(i, M.compose(P1.set(q.x, q.y, q.z), Q.setFromEuler(E.set(Math.sin(p) * .55, q.a, Math.cos(p * .8) * .6, 'YXZ')), S1.set(1, q.len, 1))); }); S1.set(1, 1, 1); if (any) pars.instanceMatrix.needsUpdate = pars.instanceColor.needsUpdate = true; show.ready = true;
   };
   return show;
 }
