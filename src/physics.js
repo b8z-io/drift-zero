@@ -11,7 +11,7 @@ export const PROP = { // r = radius, m = mass relative to the car, h = half heig
 export const SPAWN = { x: -35, z: -92, h: 0 };
 
 export class Car {
-  constructor() { this.events = []; this.initProps(); this.reset(); }
+  constructor() { this.events = []; this.spec = { pow: 1, grip: 1, top: 1 }; this.initProps(); this.reset(); }
   reset(p = SPAWN) {
     Object.assign(this, { x: p.x, z: p.z, h: p.h, y: groundH(p.x, p.z), vx: 0, vz: 0, vy: 0, yaw: 0, steer: 0, slip: 0, speed: 0, vf: 0, vl: 0,
       drifting: false, hold: 0, straight: 0, air: 0, grounded: true, pitch: 0, roll: 0, surface: 'tarmac', throttle: 0, brake: 0, hand: 0, slopeP: 0, slopeR: 0 });
@@ -30,14 +30,14 @@ export class Car {
     let vf = this.vx * sh + this.vz * ch, vl = this.vx * ch - this.vz * sh;
     const v = Math.hypot(vf, vl);
     this.surface = surfaceAt(this.x, this.z);
-    const grip = this.surface === 'tarmac' ? 1 : this.surface === 'track' ? .9 : .74;
+    const grip = (this.surface === 'tarmac' ? 1 : this.surface === 'track' ? .9 : .74) * this.spec.grip;
 
     if (this.grounded) {
       const beta = Math.atan2(vl, vf);
       // ---- longitudinal
       let aF = 0;
-      const top = this.surface === 'grass' ? TOP * .72 : TOP;
-      if (inp.throttle) aF += vf < -1 ? 26 : 17 * inp.throttle * clamp(1.15 - Math.pow(Math.max(vf, 0) / top, 2), -.3, 1);
+      const top = (this.surface === 'grass' ? TOP * .72 : TOP) * this.spec.top;
+      if (inp.throttle) aF += vf < -1 ? 26 : 17 * this.spec.pow * inp.throttle * clamp(1.15 - Math.pow(Math.max(vf, 0) / top, 2), -.3, 1);
       if (inp.brake) aF += vf > 1 ? -27 * grip : -11 * clamp(1 + vf / 11, 0, 1);
       if (inp.hand) aF -= clamp(vf * 3, -1, 1) * 8;
       aF -= vf * (inp.throttle || inp.brake ? .02 : .28);
@@ -152,7 +152,7 @@ export class Car {
       p.live = true; p.t = 0;
       if (p.heavy) p.spin += (rnd1() - .5) * rel * .25;
       else { p.vx += this.vx * .15; p.vz += this.vz * .15; p.vy = p.post ? 0 : Math.min(9, 1.5 + rel * .28); p.spin = (rnd1() - .5) * rel; p.tiltV = p.post ? 1 : rel * .5; p.dir = Math.atan2(nx, nz); }
-      if (rel > 2) this.events.push({ t: 'smash', type: p.type, f: rel, x: p.x, z: p.z, first: !p.hit });
+      if (rel > 2) this.events.push({ t: 'smash', type: p.type, c: p.c, f: rel, x: p.x, z: p.z, first: !p.hit });
       p.hit = true;
     }
   }

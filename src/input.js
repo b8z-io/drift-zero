@@ -15,7 +15,7 @@ export function makeInput(els) {
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pedals.addEventListener(t, e => { if (touches.delete(e.pointerId)) eval_(); });
   addEventListener('keydown', e => { keys[e.code] = true; if (/Arrow|Space/.test(e.code)) e.preventDefault(); }); addEventListener('keyup', e => keys[e.code] = false);
   inp.release = () => { touches.clear(); for (const k in keys) keys[k] = false; steerId = null; tx = 0; track.classList.remove('on'); track.style.left = track.style.top = ''; knob.style.transform = 'translate(-50%,-50%)'; eval_(); };
-  let ks = 0;
+  inp.range = RANGE; let ks = 0;
   inp.read = dt => {
     const k = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0); ks += Math.max(-dt * 5, Math.min(dt * 5, k - ks));
     inp.steer = steerId !== null ? tx : ks; inp.throttle = press.gas || keys.ArrowUp || keys.KeyW ? 1 : 0; inp.brake = press.brake || keys.ArrowDown || keys.KeyS ? 1 : 0; inp.hand = press.hand || keys.Space ? 1 : 0; return inp;

@@ -42,5 +42,22 @@ h1{font-size:clamp(64px,17vmin,150px);line-height:.86;font-weight:700;text-shado
 #go{font-size:34px;height:70px;padding:0 54px;background:var(--acc);color:var(--accink)}
 body:not(.playing) :is(#hud,#pad,#pedals,#tools),.playing #menu{display:none}
 #load{position:fixed;inset:0;display:grid;place-items:center;background:#15203a;color:#fff;font:700 28px Barlow,sans-serif;transition:opacity .4s}.ready #load{opacity:0;pointer-events:none}
-@media(max-height:460px){#menu p{display:none}#pad,#pedals{top:0}#tools{z-index:2}#run{top:6%}#say{top:34%}:root{--p:clamp(74px,22vmin,96px)}}
+@media(max-height:460px){#pad,#pedals{top:0}#tools{z-index:2}#run{top:6%}#say{top:34%}:root{--p:clamp(74px,22vmin,96px)}}
 @media(max-width:460px){:root{--p:80px}#track{left:calc(var(--l) + 92px)}#tools{gap:5px}#speed{bottom:auto;top:calc(var(--t) + 74px)}#speed b{font-size:36px}#run{top:21%}#say{top:31%}}
+#cars{display:flex;gap:8px;flex-wrap:wrap}#cars button{padding:0 14px 0 9px;font-size:18px;display:flex;align-items:center;gap:8px}#cars i{width:22px;height:22px;border-radius:50%;border:2px solid #fff;flex:none}
+#cars [aria-pressed=true]{background:var(--ink);color:#120818}
+#carline{font-size:18px;text-shadow:0 1px 3px #000a}#carline b{color:var(--acc);font-weight:700;margin-right:.3em}
+#starts{display:flex;gap:10px}#train{font-size:24px;height:70px;padding:0 28px}
+#coach{position:fixed;left:var(--l);top:var(--t);width:min(430px,calc(100% - var(--l) - var(--r) - 290px));padding:12px 14px;background:#10131cd9;border:var(--edge);border-radius:var(--rad);color:#fff;display:none}
+.training #coach{display:block}#ltitle{font-size:22px;line-height:1.1;font-weight:700;color:var(--acc)}#coach p{font-size:17px;line-height:1.25;margin:4px 0 8px;min-height:2.5em}
+#lbarw{height:7px;background:#fff3;border-radius:9px;overflow:hidden}#lbar{height:100%;background:#2ee66b;transform-origin:left;transform:scaleX(0)}
+#gauge{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:15px}#gauge[hidden]{display:none}#gtrack{position:relative;flex:1;height:16px;background:#fff3;border-radius:9px}#zone{position:absolute;top:0;bottom:0;background:#2ee66b;border-radius:9px}#needle{position:absolute;top:-4px;bottom:-4px;width:5px;margin-left:-2px;background:#fff;border-radius:3px;box-shadow:0 0 0 2px #000}
+#lbtns{display:flex;gap:7px;margin-top:10px}#lbtns button{flex:1;height:44px;font-size:17px;padding:0 6px}.demo #ldemo{background:var(--acc);color:var(--accink)}
+#cue{position:absolute;left:0;right:0;top:33%;text-align:center;font-size:clamp(26px,5.4vmin,46px);line-height:1.05;color:#fff;padding:0 16px;display:none}.training #cue{display:block}.training :is(#score,#run){display:none}
+.training #say{top:42%}
+#ghost{position:absolute;left:50%;top:50%;width:62px;height:62px;border-radius:50%;border:5px solid #2ee66b;transform:translate(-50%,-50%);display:none}.training #ghost{display:block}.training #track{opacity:1}.demo #knob{opacity:.25}
+.ped.want{animation:want .55s infinite alternate}@keyframes want{from{box-shadow:0 0 0 3px #2ee66b}to{box-shadow:0 0 0 13px #2ee66b99;background:#1c9c48}}
+.ped.drop{box-shadow:0 0 0 7px #ff4a3d}.ped.demo{background:#2ee66b;color:#06210f}
+@media(max-width:700px){#coach{top:calc(var(--t) + 62px);width:auto;right:var(--r)}.training #speed{display:none}.training #cue{top:36%}.training #say{top:43%}}
+@media(max-width:460px){.training #track{left:calc(var(--l) + 100px);top:calc(100% - var(--b) - 225px)}}
+@media(max-height:460px){#cue,.training #cue{top:calc(var(--t) + 62px);left:46%}#coach p{font-size:15px;min-height:0;margin:2px 0 5px}#lbtns{margin-top:6px}#coach{padding:8px 12px;width:min(400px,46%)}h1{font-size:46px}#menu{gap:8px}#go,#train{height:52px}#cars button,#picks button{height:44px}.training #track{top:calc(100% - var(--b) - 60px)}}

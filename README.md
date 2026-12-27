@@ -14,6 +14,9 @@ No build step: it is plain ES modules, with three.js 0.188.0 in `vendor/`. GitHu
 
 - `src/layout.js`: map, hills, ramps, props
 - `src/physics.js`: handling and scoring
+- `src/training.js`: the coach's lessons; `node tools/train.mjs` checks it can pass them all in every car
+- `src/drivers.js`: who drives what
+- `src/brand.js`: 7thSense logo artwork, a trademark of 7thSense, not covered by any licence here
 - `src/looks.js`: the three scenes
 - `npm run dev` serves it on port 8080; `node tools/soak.mjs` drives it like an idiot for 20 simulated minutes
 

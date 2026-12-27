@@ -33,6 +33,7 @@ export class Skids {
 // ---------- smoke, dust, sparks ----------
 const PAL = {
   smoke: [[.93, .92, .9], [1, 1, 1], [.1, .6, 1]], dust: [[.74, .62, .43], [.95, .8, .52], [1, .15, .65]], turf: [[.42, .4, .22], [.45, .72, .25], [.15, 1, .5]],
+  soot: [[.12, .12, .13], [.35, .3, .4], [.3, .3, .4]],
   spark: [[1, .75, .35], [1, .85, .1], [1, 1, 1]], bits: [[.8, .6, .35], [1, .4, .2], [1, .85, .1]],
 };
 export class Puffs {
@@ -60,5 +61,24 @@ export class Puffs {
       this.pos.array.set([p.x, p.y, p.z], i * 3); this.aux.array.set([(p.size + p.grow * k) * (p.hard ? 1 : [1, .62, .3][style]), 1 - k, p.r], i * 3); this.col.array.set(PAL[p.kind][style], i * 3);
     });
     this.pos.needsUpdate = this.aux.needsUpdate = this.col.needsUpdate = true;
+  }
+}
+
+// ---------- painted line on the road for training ----------
+export class Guide {
+  constructor() { this.geo = new THREE.BufferGeometry(); this.meshes = []; }
+  attach(look) {
+    const m = new THREE.Mesh(this.geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: look.bloom ? .55 : .8, depthWrite: false, side: THREE.DoubleSide, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12 }));
+    m.frustumCulled = false; m.visible = false; look.scene.add(m); this.meshes.push(m);
+  }
+  set(pts) { // chevrons pointing the way: [x, z, colour]
+    const pos = [], col = [], c = new THREE.Color(), show = !!pts && pts.length > 1; this.meshes.forEach(m => m.visible = show); if (!show) return;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [x, z, k] = pts[i], [X, Z] = pts[i + 1], l = Math.hypot(X - x, Z - z) || 1, dx = (X - x) / l, dz = (Z - z) / l, y = terrainH(x, z) + .16, n = Math.max(1, Math.round(l / 2)); c.set(k);
+      const P = (f, s) => pos.push(x + dx * f + dz * s, y, z + dz * f - dx * s), t = Math.min(1.1, l * .6);
+      for (const s of [-1, 1]) { P(t, 0); P(t * .35, 0); P(-t * .15, s * .75); P(t, 0); P(-t * .15, s * .75); P(t * .5, s * .75); }
+      for (let j = 0; j < 12; j++) col.push(c.r, c.g, c.b);
+    }
+    this.geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); this.geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   }
 }
