@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Drift Zero</title>
+<meta name="claude:search" content="Drift Zero is a free-roam arcade drifting game played full screen on a phone. You steer with a sliding thumb pad and use throttle, brake and handbrake to slide a car round a small town, a country road and a skidpan for combo points. A mode button switches live between a rally look, a cel-shaded cartoon city and neon vector graphics.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#c9c3b0"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/addons/"}}</script>
+</head>
+<body data-look="rally">
+<canvas id="game"></canvas><canvas id="wipe"></canvas>
+<div id="hud">
+  <div id="score"><b id="total">0</b><span>Best drift <i id="best">0</i></span></div>
+  <div id="speed"><b id="spd">0</b><span>mph</span></div>
+  <div id="run"><b id="pts">0</b><em id="mul">×1</em><div id="barw"><div id="bar"></div></div></div>
+  <div id="say" role="status"></div>
+</div>
+<div id="pad" aria-label="Steering: slide left or right"><div id="track"><div id="knob"></div></div></div>
+<div id="pedals">
+  <div class="ped" id="p-hand" data-k="hand"><span>Hand&shy;brake</span></div>
+  <div class="ped" id="p-brake" data-k="brake"><span>Brake</span></div>
+  <div class="ped" id="p-gas" data-k="gas"><span>Go</span></div>
+</div>
+<nav id="tools">
+  <button id="reset" aria-label="Put the car back on the road"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4v4.5h4.5"/></svg></button>
+  <button id="mute" aria-label="Mute sound"><svg viewBox="0 0 24 24"><path d="M4 10v4h3.5l4.5 4V6L7.5 10zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M4 4l16 16"/></svg></button>
+  <button id="fs" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="mode">Mode</button>
+</nav>
+<main id="menu">
+  <h1>Drift Zero</h1>
+  <div id="picks"><button data-pick="rally">Rally</button><button data-pick="cartoon">Cartoon</button><button data-pick="neon">Neon</button></div>
+  <button id="go">Drive</button>
+  <p>Left thumb slides to steer. Turn in, stab the handbrake, stay on the throttle. Hold the angle to build the multiplier. Hit a wall and you lose it.</p>
+</main>
+<div id="load">Warming the tyres</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
