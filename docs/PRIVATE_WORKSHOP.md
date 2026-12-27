@@ -1,14 +1,16 @@
-# Private AI workshop on BAST
+# Private AI workshop
 
-The public GitHub Pages build works without an AI service. Players can build, preview, save and share cars locally. AI controls only appear if an authenticated, same-origin `/api/workshop` route returns `{"enabled":true}`. There are no player-facing connection settings, model names, API tokens or BAST addresses.
+The public GitHub Pages build works without an AI service. Players can build, preview, save and share cars locally. AI controls only appear if an authenticated, same-origin `/api/workshop` route returns `{"enabled":true}`. There are no player-facing connection settings, model names, API tokens or the private host addresses.
+
+**Hosting it:** use [deploy/private-host](../deploy/private-host/README.md). It includes the login check and injects the bridge token itself, so `BRIDGE_TOKEN` and a separate proxy are not needed. The rest of this page covers running the bridge on its own.
 
 ## Deployment boundary
 
-The authenticated private game host calls a private car-design bridge. Only the bridge contacts Ollama on BAST.
+The authenticated private game host calls a private car-design bridge. Only the bridge contacts Ollama.
 
 Keep Ollama on loopback or a private network interface. Do not publish its port, add wildcard CORS, or forward it directly to the Internet. The bridge forwards only a validated car brief to a fixed server-configured model, and returns a validated design. It cannot pull models, execute code, accept arbitrary upstream URLs, or make Ollama tool calls.
 
-A static GitHub Pages site cannot host this backend or keep a secret. For AI use, serve the game and the `/api/` routes behind an authenticated HTTPS host. A private Tailscale host is a suitable option for authorised tailnet members. If you later want public users to use AI, put an identity-aware gateway and per-user quotas in front of the bridge; hiding its address is not authentication.
+A static GitHub Pages site cannot host this backend or keep a secret. For AI use, serve the game and the `/api/` routes behind an authenticated HTTPS host. A private host is a suitable option for authorised private-network members. If you later want public users to use AI, put an identity-aware gateway and per-user quotas in front of the bridge; hiding its address is not authentication.
 
 ## Bridge configuration (server only)
 
@@ -16,7 +18,7 @@ Node 22 or newer; no runtime packages needed. Set these environment variables th
 
 | Variable | Meaning |
 | --- | --- |
-| `OLLAMA_URL` | Private URL of Ollama on BAST; defaults to `http://127.0.0.1:11434` if colocated |
+| `OLLAMA_URL` | Private URL of Ollama; defaults to `http://127.0.0.1:11434` if colocated |
 | `OLLAMA_MODEL` | Name of an installed local model with structured-output support; no default model is selected or downloaded |
 | `BRIDGE_TOKEN` | A server-only secret of at least 24 characters; injected by the authenticated reverse proxy, never sent to the browser |
 | `ALLOWED_ORIGINS` | Exact HTTPS game origin; comma-separated if necessary, no wildcard |
@@ -43,6 +45,6 @@ The frontend supports up to 24 locally saved custom cars and share codes. It doe
 
 ## Validation and status
 
-`npm test` exercises the bridge using a mocked Ollama response, including authentication, origin restrictions, invalid model JSON and request limits. No live model, BAST network connection or deployment has been configured or verified by this change. Those are a separate server setup step.
+`npm test` exercises the bridge using a mocked Ollama response, including authentication, origin restrictions, invalid model JSON and request limits. No live model, private network connection or deployment has been configured or verified by this change. Those are a separate server setup step.
 
 API shape follows Ollama's [chat endpoint](https://docs.ollama.com/api/chat) and [structured outputs](https://docs.ollama.com/capabilities/structured-outputs). The game requests a bounded procedural design brief, not an arbitrary generated mesh or executable code.

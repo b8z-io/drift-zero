@@ -1,0 +1,28 @@
+# Private Drift Zero host. No published ports: the only way in is the Cloudflare tunnel.
+name: drift-zero
+services:
+  game:
+    build: { context: ../.., dockerfile: deploy/private-host/Dockerfile }
+    image: drift-zero:local
+    restart: unless-stopped
+    env_file: .env
+    environment: { TUNNEL_TOKEN: "" }        # the game has no business knowing this
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["fleet:/data"]
+    networks: [web]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+  tunnel:                                     # skipped unless COMPOSE_PROFILES=tunnel
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment: { TUNNEL_TOKEN: "${TUNNEL_TOKEN:-}" }
+    depends_on: { game: { condition: service_healthy } }
+    networks: [web]
+volumes:
+  fleet: {}
+networks:
+  web: {}
