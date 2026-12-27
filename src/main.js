@@ -14,7 +14,7 @@ import { Trainer, LESSONS } from './training.js';
 import { Sound } from './audio.js';
 import { makeInput } from './input.js';
 import { ATTACK_SECONDS, MISSIONS, Mission, Recorder, FrameLock, replaySample, validReplay, stuntTarget, stuntHint, settle } from './challenges.js';
-import { readPreferences, qualityProfile } from './preferences.js';
+import { readPreferences, qualityProfile, steeringResponse } from './preferences.js';
 import { loadFleet, setupWorkshop } from './workshop.js';
 import { Showtime } from './showtime.js';
 
@@ -182,7 +182,7 @@ function drawCoach(mine) { // pulse what you should press, strike what you shoul
 let lastMedia = -Infinity;
 let prev = performance.now(), acc = 0, ft = 16, slow = 0, frames = 0, freeze = false;
 function tick(dt, now, elapsed = dt) {
-  const mine = playing ? inp.read(dt) : attract(now); mine.steer = Math.max(-1, Math.min(1, mine.steer * prefs.sensitivity)); acc = Math.min(acc + dt * (training ? coach.slow : slowmo > 0 ? .3 : 1), .1); slowmo -= dt;
+  const mine = playing ? inp.read(dt) : attract(now); mine.steer = steeringResponse(mine.steer, prefs.sensitivity); acc = Math.min(acc + dt * (training ? coach.slow : slowmo > 0 ? .3 : 1), .1); slowmo -= dt;
   while (acc >= 1 / 120) {
     acc -= 1 / 120; const i = training && coach.demo ? coach.hint : mine;
     if (training) { const r = coach.step(1 / 120); if (r) lessonOver(r); }
@@ -213,12 +213,12 @@ const tap = (id, f, ev = 'pointerdown') => { const b = $(id); b.addEventListener
 for (const [id, f] of [['ldemo', () => startLesson(coach.i, !coach.demo)], ['lskip', () => coach.i + 1 < LESSONS.length ? startLesson(coach.i + 1) : toMenu()], ['lback', () => startLesson(Math.max(0, coach.i - 1))]]) tap(id, f);
 tap('mode', next); tap('reset', respawn); tap('menubtn', () => openPanel('settings'), 'pointerup');
 const setMute = m => { sound.mute(m); if (m) window.speechSynthesis?.cancel(); $('mute').classList.toggle('off', m); $('mute').setAttribute('aria-pressed', m); store.set('mute', m); }; tap('mute', () => setMute(!sound.muted)); setMute(store.get('mute', false));
-const enter = () => { full(); sound.start(); sound.preferences(prefs); awake(); playing = true; document.body.classList.add('playing'); };
+const enter = () => { document.activeElement?.blur?.(); full(); sound.start(); sound.preferences(prefs); awake(); playing = true; document.body.classList.add('playing'); };
 $('train').addEventListener('click', () => { session = null; targetStunt = null; enter(); training = true; document.body.classList.add('training'); const d = store.get('lesson', 0); startLesson(d < LESSONS.length ? d : 0); });
 $('go').addEventListener('click', startRun);
 $('cars').addEventListener('click', e => { const b = e.target.closest('[data-car]'); if (b) setCar(b.dataset.car); });
 document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click', () => { if (b.dataset.pick !== look.name) setLook(b.dataset.pick); }));
-addEventListener('keydown', e => { if (e.target.closest?.('input,textarea,select,dialog')) return; if (e.repeat) return; if (e.code === 'Escape' && playing) { openPanel('settings'); return; } if (e.code === 'KeyM') next(); if (e.code === 'KeyR') respawn(); if (e.code === 'Enter' && !playing) $('go').click(); });
+addEventListener('keydown', e => { if (e.target.closest?.('input,textarea,select,dialog,button')) return; if (e.repeat) return; if (e.code === 'Escape' && playing) { openPanel('settings'); return; } if (e.code === 'KeyM') next(); if (e.code === 'KeyR') respawn(); if (e.code === 'Enter' && !playing) $('go').click(); });
 addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => inp.release());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { inp.release(); sound.ctx?.suspend(); } else { prev = performance.now(); if (playing) { sound.ctx?.resume(); awake(); } } });
 if (document.querySelector('link[rel=manifest]') && 'serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => 0);
@@ -285,7 +285,7 @@ function openPanel(id) { inp.release(); if (id === 'stunt-book') drawStunts(); $
 function drawStunts() {
   $('stunt-progress').textContent = `${completed.size}/${stunts.length} discovered. Each quarter lights another pair of façades. Complete the set for the town-wide show.`;
   $('stunt-list').replaceChildren();
-  stunts.forEach((s, i) => { const row = document.createElement('div'), label = document.createElement('div'), hint = document.createElement('small'), button = document.createElement('button'); row.className = 'stunt-row' + (completed.has(s.n) ? ' done' : ''); label.textContent = (completed.has(s.n) ? '✓ ' : '') + s.n; hint.textContent = stuntHint(s); label.append(hint); button.textContent = 'Guide me'; button.onclick = () => { targetStunt = i; $('stunt-book').close(); if (!playing) { selectedActivity = 'free'; startRun(); } }; row.append(label, button); $('stunt-list').append(row); });
+  stunts.forEach((s, i) => { const row = document.createElement('div'), label = document.createElement('div'), hint = document.createElement('small'), button = document.createElement('button'); row.className = 'stunt-row' + (completed.has(s.n) ? ' done' : ''); label.textContent = (completed.has(s.n) ? '✓ ' : '') + s.n; hint.textContent = stuntHint(s); label.append(hint); button.textContent = 'Guide me'; button.onclick = () => { targetStunt = i; $('stunt-book').close(); if (!playing) { selectActivity('free'); startRun(); } }; row.append(label, button); $('stunt-list').append(row); });
   if (theatre.stage === 4) { const b = document.createElement('button'); b.textContent = 'Replay the light show'; b.onclick = () => { if (!playing) startRun(); theatre.finale = 25; $('stunt-book').close(); }; $('stunt-list').append(b); }
 }
 function applyQuality() { profile = qualityProfile(tier, devicePixelRatio || 1); quality = profile.ratio; renderer.shadowMap.enabled = profile.shadows; renderer.shadowMap.needsUpdate = true; resize(); $('quality-status').textContent = `Active quality: ${tier} · ${quality.toFixed(2)}× resolution`; }
@@ -295,13 +295,14 @@ for (const d of document.querySelectorAll('dialog')) { d.addEventListener('close
 $('settings-garage').onclick = () => { $('settings').close(); toMenu(); }; $('results').addEventListener('cancel', e => { e.preventDefault(); toMenu(); });
 $('settings-open').onclick = () => openPanel('settings'); $('workshop-open').onclick = () => openPanel('workshop'); $('stunts-menu').onclick = () => openPanel('stunt-book'); tap('stunts-open', () => openPanel('stunt-book'));
 $('nav-clear').onclick = () => { targetStunt = null; $('stunt-book').close(); }; $('retry').onclick = startRun; $('result-menu').onclick = toMenu;
-for (const b of document.querySelectorAll('[data-activity]')) b.onclick = () => { selectedActivity = b.dataset.activity; document.querySelectorAll('[data-activity]').forEach(e => e.setAttribute('aria-pressed', e === b)); $('missionpick').hidden = selectedActivity !== 'mission'; $('activity-note').textContent = notes[selectedActivity]; };
+function selectActivity(mode) { if (!notes[mode]) return; selectedActivity = mode; document.querySelectorAll('[data-activity]').forEach(e => e.setAttribute('aria-pressed', e.dataset.activity === mode)); $('missionpick').hidden = mode !== 'mission'; $('activity-note').textContent = notes[mode]; }
+for (const b of document.querySelectorAll('[data-activity]')) b.onclick = () => selectActivity(b.dataset.activity);
 function fleetButtons() { $('cars').querySelectorAll('[data-custom]').forEach(b => b.remove()); for (const e of fleet) { const b = document.createElement('button'), i = document.createElement('i'); b.dataset.car = e.id; b.dataset.custom = 'true'; i.style.background = e.spec.colour; b.append(i, document.createTextNode(e.spec.name)); $('cars').append(b); } }
-fleetButtons(); const workshop = setupWorkshop({ store, fleet, onFleet: () => { fleetButtons(); showCar(); }, onDrive: id => { setCar(id); selectedActivity = 'free'; startRun(); } }); applyQuality();
+fleetButtons(); const workshop = setupWorkshop({ store, fleet, onFleet: () => { fleetButtons(); showCar(); }, onDrive: id => { setCar(id); selectActivity('free'); startRun(); } }); applyQuality();
 
 // warm every look up now so the first tap on MODE doesn't hitch
 setCar(who); const first = look.name; car.reset({ x: -212, z: 188, h: 1.57 }); cam.a = 1.57; moveCam(0, true);
 for (const n of ORDER) { setLook(n, true); look.cars.car.update(car, .01); look.props(); look.tick?.(0, car); look.sun(car.x, car.y, car.z); render(); } setLook(first, true);
 document.body.classList.add('ready');
-window.dz = { theatre, prefs, startRun, finishRun, get session() { return session; }, setActivity(mode) { if (notes[mode]) selectedActivity = mode; }, st8, media: () => playMedia(performance.now() / 1000, car, look, renderer), moveCam, shot(x, y, z) { camera.position.set(car.x + x, car.y + y, car.z + z); camera.lookAt(car.x, car.y + .7, car.z); camera.updateMatrixWorld(); render(); }, coach, setCar, startLesson, car, score, looks, setLook, tick, render, renderer, inp, cam, get look() { return look; }, set freeze(v) { freeze = v; } };
+window.dz = { theatre, prefs, startRun, finishRun, get session() { return session; }, setActivity: selectActivity, st8, media: () => playMedia(performance.now() / 1000, car, look, renderer), moveCam, shot(x, y, z) { camera.position.set(car.x + x, car.y + y, car.z + z); camera.lookAt(car.x, car.y + .7, car.z); camera.updateMatrixWorld(); render(); }, coach, setCar, startLesson, car, score, looks, setLook, tick, render, renderer, inp, cam, get look() { return look; }, set freeze(v) { freeze = v; } };
 requestAnimationFrame(t => { prev = t; frame(t); });

@@ -25,6 +25,8 @@ try {
   const url = `http://127.0.0.1:${server.address().port}`;
   await page.goto(url); await page.waitForFunction(() => document.body.classList.contains('ready'), { timeout: 30000 });
   console.log('PASS WebGL startup and all three look warmups');
+  await page.locator('[data-car=andy]').focus(); await page.keyboard.press('Enter'); assert.equal(await page.evaluate(() => window.dz.session), null); assert.match(await page.locator('#carname').innerText(), /Andy/);
+  await page.locator('[data-car=house]').click(); console.log('PASS keyboard car selection without starting a run');
   await page.locator('#workshop-open').click();
   await page.locator('[name=name]').fill('Sam'); await page.locator('[name=car]').fill('Volvo 240 estate'); await page.locator('[name=body]').selectOption('estate'); await page.locator('[name=quirks]').fill('always brings spare cables');
   assert.equal(await page.locator('#bridge-url').count(), 0); assert.equal(await page.locator('#bridge-token').count(), 0); assert.equal(await page.locator('#ai-build').isVisible(), false);

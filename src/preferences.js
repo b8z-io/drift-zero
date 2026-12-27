@@ -12,3 +12,6 @@ export function qualityProfile(level, dpr = 1) {
   const q = { low: { scale: .8, shadows: false, bloom: false, media: 8, particles: .35 }, medium: { scale: 1.25, shadows: true, bloom: false, media: 15, particles: .65 }, high: { scale: 2, shadows: true, bloom: true, media: 30, particles: 1 } }[level] || qualityProfile('high', dpr);
   return { ...q, ratio: Math.min(Math.max(1, dpr), q.scale) };
 }
+
+// Change response around the centre without taking away full steering lock.
+export function steeringResponse(value, sensitivity) { return Math.sign(value) * Math.pow(Math.min(1, Math.abs(value)), 1 / Math.max(.6, Math.min(1.6, sensitivity))); }
