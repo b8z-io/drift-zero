@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { terrainH } from './layout.js';
+import { roadH as terrainH } from './layout.js';
 
 // ---------- tyre marks: one ring buffer, three materials ----------
 export class Skids {
@@ -34,6 +34,7 @@ export class Skids {
 const PAL = {
   smoke: [[.93, .92, .9], [1, 1, 1], [.1, .6, 1]], dust: [[.74, .62, .43], [.95, .8, .52], [1, .15, .65]], turf: [[.42, .4, .22], [.45, .72, .25], [.15, 1, .5]],
   glint: [[1, 1, 1], [1, 1, .85], [1, 1, 1]],
+  splash: [[.75, .85, .88], [.75, .95, 1], [.1, .7, 1]],
   soot: [[.12, .12, .13], [.35, .3, .4], [.3, .3, .4]],
   spark: [[1, .75, .35], [1, .85, .1], [1, 1, 1]], bits: [[.8, .6, .35], [1, .4, .2], [1, .85, .1]],
 };

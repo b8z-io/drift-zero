@@ -6,7 +6,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export const PROP = { // r = radius, m = mass relative to the car, h = half height
   cone: { r: .35, m: .02, h: .4 }, barrel: { r: .5, m: .06, h: .55 }, crate: { r: .7, m: .07, h: .6 }, bin: { r: .45, m: .05, h: .55 },
-  bale: { r: .95, m: .16, h: .6 }, lamp: { r: .3, m: .12, h: 0, post: true }, car: { r: 1.5, m: .8, h: 0, heavy: true },
+  bale: { r: .95, m: .16, h: .6 }, tyre: { r: .55, m: .06, h: .55 }, lamp: { r: .3, m: .12, h: 0, post: true }, car: { r: 1.5, m: .8, h: 0, heavy: true },
 };
 export const SPAWN = { x: -35, z: -92, h: 0 };
 
@@ -17,7 +17,7 @@ export class Car {
       drifting: false, hold: 0, straight: 0, air: 0, grounded: true, pitch: 0, roll: 0, surface: 'tarmac', throttle: 0, brake: 0, hand: 0, slopeP: 0, slopeR: 0 });
   }
   initProps() {
-    this.props = props.map(p => ({ ...p, ...PROP[p.type], y0: groundH(p.x, p.z), x0: p.x, z0: p.z, a0: p.a }));
+    this.props = props.map(p => ({ ...p, ...PROP[p.type], y0: groundH(p.x, p.z) + (p.e || 0), x0: p.x, z0: p.z, a0: p.a }));
     this.props.forEach(p => this.resetProp(p));
   }
   resetProp(p) { Object.assign(p, { x: p.x0, z: p.z0, y: p.y0 + p.h, a: p.a0, vx: 0, vy: 0, vz: 0, tilt: 0, tiltV: 0, dir: 0, spin: 0, live: false, hit: false, t: 0, ver: (p.ver || 0) + 1 }); }
@@ -29,18 +29,19 @@ export class Car {
     const sh = Math.sin(this.h), ch = Math.cos(this.h);
     let vf = this.vx * sh + this.vz * ch, vl = this.vx * ch - this.vz * sh;
     const v = Math.hypot(vf, vl);
-    this.surface = surfaceAt(this.x, this.z);
-    const grip = (this.surface === 'tarmac' ? 1 : this.surface === 'track' ? .9 : .74) * this.spec.grip;
+    const was = this.surface; this.surface = surfaceAt(this.x, this.z, this.y); if (this.surface === 'water' && was !== 'water') this.events.push({ t: 'splash', f: Math.hypot(this.vx, this.vz) });
+    const wet = this.surface === 'water';
+    const grip = (this.surface === 'tarmac' ? 1 : this.surface === 'track' ? .9 : wet ? .5 : .74) * this.spec.grip;
 
     if (this.grounded) {
       const beta = Math.atan2(vl, vf);
       // ---- longitudinal
       let aF = 0;
-      const top = (this.surface === 'grass' ? TOP * .72 : TOP) * this.spec.top;
+      const top = (wet ? TOP * .34 : this.surface === 'grass' ? TOP * .72 : TOP) * this.spec.top;
       if (inp.throttle) aF += vf < -1 ? 26 : 17 * this.spec.pow * inp.throttle * clamp(1.15 - Math.pow(Math.max(vf, 0) / top, 2), -.3, 1);
       if (inp.brake) aF += vf > 1 ? -27 * grip : -11 * clamp(1 + vf / 11, 0, 1);
       if (inp.hand) aF -= clamp(vf * 3, -1, 1) * 8;
-      aF -= vf * (inp.throttle || inp.brake ? .02 : .28);
+      aF -= vf * (inp.throttle || inp.brake ? .02 : .28) + (wet ? vf * .8 : 0);
       // ---- are we sliding?
       if (!this.drifting) {
         const hard = Math.abs(st) > .8 && vf > 15 && (inp.throttle || inp.brake);
@@ -85,12 +86,12 @@ export class Car {
     this.speed = v; this.vf = vf; this.vl = vl;
 
     // ---- move, follow ground, take off
-    const g0 = groundH(this.x, this.z);
+    const g0 = groundH(this.x, this.z, this.y);
     let nx = this.x + this.vx * dt, nz = this.z + this.vz * dt;
-    const g1 = groundH(nx, nz);
+    const g1 = groundH(nx, nz, this.y);
     if (g1 - this.y > .55 && g1 - g0 > .4) { this.vx *= -.3; this.vz *= -.3; this.events.push({ t: 'crash', f: v }); nx = this.x; nz = this.z; }
     this.x = nx; this.z = nz;
-    const g = groundH(nx, nz);
+    const g = groundH(nx, nz, this.y);
     if (this.grounded) {
       const climb = (g - g0) / dt;
       if (climb < this.vy - 60 * dt && v > 9 && this.vy - climb > 1.6) { this.grounded = false; this.air = 0; this.vy = Math.min(this.vy, 11); }
@@ -100,7 +101,7 @@ export class Car {
       this.air += dt; this.vy -= 24 * dt; this.y += this.vy * dt; this.pitch += dt * .12; this.yaw *= 1 - dt * .4;
       if (this.y <= g) { this.y = g; this.grounded = true; this.events.push({ t: 'land', air: this.air, f: -this.vy }); this.vy = 0; }
     }
-    const e = 1.6, gx = groundH(nx + e, nz) - groundH(nx - e, nz), gz = groundH(nx, nz + e) - groundH(nx, nz - e);
+    const e = 1.6, G = (x, z) => groundH(x, z, this.y), gx = G(nx + e, nz) - G(nx - e, nz), gz = G(nx, nz + e) - G(nx, nz - e);
     if (this.grounded) {
       const k = Math.min(1, dt * 14), f = (gx * sh + gz * ch) / (2 * e), l = (gx * ch - gz * sh) / (2 * e);
       this.slopeP += (-Math.atan(clamp(f, -.5, .5)) - this.slopeP) * k; this.slopeR += (Math.atan(clamp(l, -.5, .5)) - this.slopeR) * k;
@@ -123,7 +124,7 @@ export class Car {
     for (const off of [1.25, -1.25]) {
       const px = () => this.x + Math.sin(this.h) * off, pz = () => this.z + Math.cos(this.h) * off, R = .98;
       if (this.y < terrainTop(px(), pz()) + 4) for (const o of collidersNear(px(), pz())) {
-        let dx, dz, d, r = R;
+        if (o.yb !== undefined && this.y < o.yb) continue; let dx, dz, d, r = R;
         if (o.r) { dx = px() - o.x; dz = pz() - o.z; d = Math.hypot(dx, dz); r += o.r; }
         else {
           const cx = clamp(px(), o.x0, o.x1), cz = clamp(pz(), o.z0, o.z1); dx = px() - cx; dz = pz() - cz; d = Math.hypot(dx, dz);
@@ -153,6 +154,7 @@ export class Car {
       if (p.heavy) p.spin += (rnd1() - .5) * rel * .25;
       else { p.vx += this.vx * .15; p.vz += this.vz * .15; p.vy = p.post ? 0 : Math.min(9, 1.5 + rel * .28); p.spin = (rnd1() - .5) * rel; p.tiltV = p.post ? 1 : rel * .5; p.dir = Math.atan2(nx, nz); }
       if (rel > 2) this.events.push({ t: 'smash', type: p.type, c: p.c, f: rel, x: p.x, z: p.z, first: !p.hit });
+      if (p.pile && !p.hit) for (const q of this.props) if (q.pile === p.pile && q !== p && !q.hit) { q.live = q.hit = true; q.t = 0; const k = .25 + rnd1() * .5; q.vx = p.vx * k + (rnd1() - .5) * 2; q.vz = p.vz * k + (rnd1() - .5) * 2; q.vy = rnd1() * 2; q.spin = (rnd1() - .5) * 6; q.tiltV = rel * .3 * rnd1(); q.dir = p.dir; }
       p.hit = true;
     }
   }
@@ -175,7 +177,7 @@ export class Car {
         }
       }
       p.x = clamp(p.x, -HALF, HALF); p.z = clamp(p.z, -HALF, HALF);
-      const g = groundH(p.x, p.z) + p.h;
+      const g = groundH(p.x, p.z, p.y) + p.h;
       if (p.heavy) { p.y = g; const s = Math.hypot(p.vx, p.vz), k = Math.max(0, 1 - 11 * dt / Math.max(s, .01)); p.vx *= k; p.vz *= k; p.spin *= 1 - 2.5 * dt; if (s < .1) { p.live = false; p.spin = 0; } continue; }
       p.vy -= 22 * dt; p.y += p.vy * dt; p.tilt += p.tiltV * dt;
       if (p.y < g) {

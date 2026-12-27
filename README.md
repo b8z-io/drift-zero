@@ -12,7 +12,9 @@ No build step: it is plain ES modules, with three.js 0.188.0 in `vendor/`. GitHu
 | Change look | Mode | M |
 | Back on the road | loop arrow | R |
 
-- `src/layout.js`: map, hills, ramps, props
+- `src/layout.js`: map, hills, river, bridges, ramps, props, and the list of stunts
+- `src/show.js`: truss, projectors, screens, server racks, drive-in, warehouse, river surface
+- `src/media.js`: what plays on the screens, including the live camera on your own car
 - `src/physics.js`: handling and scoring
 - `src/training.js`: the coach's lessons; `node tools/train.mjs` checks it can pass them all in every car
 - `src/drivers.js`: who drives what

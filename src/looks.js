@@ -7,6 +7,7 @@ import { Builder, hull, canvasTex, holey, outlineMat } from './geo.js';
 import { makeCar, parkedBody } from './carmodel.js';
 import { DRIVERS, IDS, parked } from './drivers.js';
 import * as L from './layout.js';
+import { dress, serverGeo } from './show.js';
 
 const OUT = 0x120818;
 const TOWN = L.TOWN;
@@ -15,7 +16,7 @@ let rs = 5; const rr = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
 
 // ---------- shared shapes ----------
 function terrainGeo(colorAt) {
-  const S = 380, n = 152, g = new THREE.PlaneGeometry(S * 2, S * 2, n, n); g.rotateX(-Math.PI / 2);
+  const S = 380, n = 210, g = new THREE.PlaneGeometry(S * 2, S * 2, n, n); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position, c = new Float32Array(p.count * 3), k = new THREE.Color();
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, L.terrainH(x, z)); k.set(colorAt(x, z, p.getY(i))); c.set([k.r, k.g, k.b], i * 3); }
   g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals(); return g;
@@ -27,7 +28,7 @@ function ribbon(half, lift, alphaEdge = false) { // all country roads, uv: x acr
     for (let i = 0; i <= (r.closed ? n : n - 1); i++) {
       const P = k => r.closed ? r.pts[(k + n) % n] : r.pts[Math.min(n - 1, Math.max(0, k))], a = P(i - 1), b = P(i), c = P(i + 1);
       const tx = c[0] - a[0], tz = c[1] - a[1], l = Math.hypot(tx, tz) || 1; d += i ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
-      for (const u of lat) { const x = b[0] + tz / l * u * half, z = b[1] - tx / l * u * half; pos.push(x, L.terrainH(x, z) + lift + ri * .004, z); uv.push(u * .5 + .5, d / 8); col.push(1, 1, 1, alphaEdge && Math.abs(u) === 1 ? 0 : 1); }
+      for (const u of lat) { const x = b[0] + tz / l * u * half, z = b[1] - tx / l * u * half; pos.push(x, L.roadH(x, z) + lift + ri * .004, z); uv.push(u * .5 + .5, d / 8); col.push(1, 1, 1, alphaEdge && Math.abs(u) === 1 ? 0 : 1); }
     }
     const w = lat.length, rows = (pos.length / 3 - base) / w;
     for (let i = 0; i < rows - 1; i++) for (let j = 0; j < w - 1; j++) { const q = base + i * w + j; idx.push(q, q + w, q + 1, q + 1, q + w, q + w + 1); }
@@ -57,14 +58,13 @@ function markings(color, yellow) {
 function rampGeo(side, top, stripe) {
   const b = new Builder();
   for (const r of L.ramps) {
-    const P = (v, y, u) => [r.x + u * r.s + v * r.c, r.y + y, r.z + u * r.c - v * r.s], w = r.w / 2, l = r.l / 2, h = r.h;
+    const D = -(r.drop || 0), P = (v, y, u) => [r.x + u * r.s + v * r.c, r.y + y, r.z + u * r.c - v * r.s], w = r.w / 2, l = r.l / 2, h = r.h;
     const strip = (v0, v1, u0, u1, lift, c) => { const Y = u => (u / r.l + .5) * h + lift; b.quad(P(v0, Y(u0), u0), P(v1, Y(u0), u0), P(v1, Y(u1), u1), P(v0, Y(u1), u1), c); };
     // v is "left" (+x at heading 0) so -w..w runs anticlockwise with the surface facing up
     b.quad(P(-w, .02, -l), P(-w, h, l), P(w, h, l), P(w, .02, -l), top);
-    b.quad(P(w, 0, l), P(-w, 0, l), P(-w, h, l), P(w, h, l), side); b.quad(P(-w, 0, l), P(w, 0, l), P(w, h, l), P(-w, h, l), side);
-    b.tri(P(w, 0, l), P(w, 0, -l), P(w, h, l), side); b.tri(P(-w, 0, -l), P(-w, 0, l), P(-w, h, l), side);
-    b.tri(P(w, 0, -l), P(w, 0, l), P(w, h, l), side); b.tri(P(-w, 0, l), P(-w, 0, -l), P(-w, h, l), side);
-    for (let i = 0; i < 3; i++) { const u = -l + 1.5 + i * 2.8; for (const s of [-1, 1]) { const Y = x => (x / r.l + .5) * h + .04; const A = P(0, Y(u + 1.6), u + 1.6), B = P(0, Y(u + .7), u + .7), C = P(s * w * .7, Y(u - .9), u - .9), D = P(s * w * .7, Y(u), u); s > 0 ? b.quad(A, B, C, D, stripe) : b.quad(B, A, D, C, stripe); } }
+    b.quad(P(w, D, l), P(-w, D, l), P(-w, h, l), P(w, h, l), side); b.quad(P(-w, D, l), P(w, D, l), P(w, h, l), P(-w, h, l), side);
+    for (const q of [w, -w]) { const a = P(q, D, -l), c = P(q, D, l), d = P(q, h, l), e = P(q, .02, -l); b.quad(a, c, d, e, side); b.quad(c, a, e, d, side); }
+    for (let i = 0; i < 3; i++) { const u = -l + 1.5 + i * 2.8; for (const s of [-1, 1]) { const Y = x => (x / r.l + .5) * h + .04; const A = P(0, Y(u + 1.6), u + 1.6), B = P(0, Y(u + .7), u + .7), C = P(s * w * .7, Y(u - .9), u - .9), D = P(s * w * .7, Y(u), u); b.quad(A, B, C, D, stripe); b.quad(B, A, D, C, stripe); } }
   }
   return b.geo();
 }
@@ -88,18 +88,19 @@ function propGeos(k) {
   const B = f => { const b = new Builder(); f(b); return b.geo(); };
   g.cone = B(b => { b.box(0, -.4, 0, .62, .07, .62, neon ? 0xff7a00 : toon ? 0x222 : 0x202022); b.cone(0, -.33, 0, .24, .13, .4, neon ? 4 : 9, 0xff5a12); b.cone(0, -.1, 0, .175, .14, .14, neon ? 4 : 9, 0xffffff); b.cone(0, .07, 0, .13, .05, .3, neon ? 4 : 9, 0xff5a12); });
   g.barrel = B(b => { const c = neon ? 0xff2a6d : toon ? 0x19b5c9 : 0xb03a26; b.cone(0, -.55, 0, .42, .42, 1.1, neon ? 6 : 12, c, neon ? c : 0x8a8a88); if (!neon) b.cone(0, -.12, 0, .435, .435, .24, 12, 0xf2efe6); });
-  g.crate = B(b => { const c = neon ? 0x00e5ff : toon ? 0xe0a050 : 0x9a7446; b.box(0, -.6, 0, 1.2, 1.2, 1.2, c); if (!neon) for (const y of [-.6, .42]) b.box(0, y, 0, 1.26, .18, 1.26, toon ? 0xb87830 : 0x7a5a34); });
+  g.crate = serverGeo(1.2, 1.2, 1.2, -.6, 'box');
+  g.tyre = B(b => { const c = neon ? 0xff7a00 : toon ? 0x2a2436 : 0x1c1c1f; for (let i = 0; i < 4; i++) b.cone(0, -.55 + i * .275, 0, .5, .5, .24, neon ? 6 : 12, i === 2 && !neon ? 0xe8e4da : c, neon ? c : 0x0b0b0d); });
   g.bin = B(b => { const c = neon ? 0x9d4dff : toon ? 0x3f8f4f : 0x3b4a40; b.cone(0, -.55, 0, .3, .37, .95, neon ? 6 : 10, c, c); if (!neon) b.cone(0, .4, 0, .4, .3, .12, 10, 0x2a2f2c); });
   g.bale = B(b => { if (neon) b.box(0, -.6, 0, 1.3, 1.2, 1.9, 0xffe600); else { b.box(0, -.6, 0, 1.2, .58, 1.9, toon ? 0xffcf4a : 0xd2a94e); b.box(0, 0, 0, 1.14, .56, 1.8, toon ? 0xffd968 : 0xdcb75e); for (const z of [-.5, .5]) b.box(0, -.61, z, 1.24, 1.2, .06, toon ? 0xe05a2a : 0xb0532c); } });
   g.lamp = B(b => { const c = neon ? 0x00e5ff : toon ? 0x4a3a78 : 0x3d4644; b.cone(0, 0, 0, .13, .07, 6.4, 6, c); b.box(0, 6.3, .9, .12, .12, 2, c); b.box(0, 6.2, 1.8, .34, .12, .8, neon ? 0xffffff : 0xfff0b8); });
   for (const id of IDS) g['car-' + id] = parkedBody(id, neon);
   return g;
 }
-function makeProps(kind, scene, mat, state) {
+function makeProps(kind, scene, mat, state, smat) {
   const geos = propGeos(kind), sets = {}, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), R = new THREE.Quaternion(), V = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3();
   state.forEach((p, i) => (sets[p.type === 'car' ? 'car-' + parked(p.c) : p.type] ||= { list: [] }).list.push(i));
   for (const t in sets) {
-    const s = sets[t], n = s.list.length; s.mesh = new THREE.InstancedMesh(geos[t], mat, n); s.mesh.castShadow = true; s.mesh.frustumCulled = false; scene.add(s.mesh);
+    const s = sets[t], n = s.list.length; s.mesh = new THREE.InstancedMesh(geos[t], t === 'crate' ? smat : mat, n); s.mesh.castShadow = true; s.mesh.frustumCulled = false; scene.add(s.mesh);
     if (kind === 'cartoon') { s.out = new THREE.InstancedMesh(hull(geos[t]), outlineMat(OUT, .0022), n); s.out.frustumCulled = false; s.out.instanceMatrix = s.mesh.instanceMatrix; scene.add(s.out); }
   }
   const seen = [];
@@ -135,7 +136,7 @@ export function rally(state) {
   const lam = o => new THREE.MeshLambertMaterial(o);
   const grass = canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#c4c4bc'; c.fillRect(0, 0, w, h); speckle(c, w, h, 9000, ['#a9ab9c', '#d9d6c6', '#b7b59f', '#8f9484', '#e4dcc0'], 1, 5); }, 90, 90);
   const a = new THREE.Color(0x8a9a4e), b2 = new THREE.Color(0xb39a58), rock = new THREE.Color(0x6e6a5e), t = new THREE.Color();
-  scene.add(mesh(terrainGeo((x, z, y) => t.copy(a).lerp(b2, noise(x, z) * .5 + .5).lerp(rock, Math.min(1, Math.max(0, (y - 9) / 9)))), lam({ map: grass, vertexColors: true })));
+  scene.add(mesh(terrainGeo((x, z, y) => L.riverDist(x, z) < 15 && y < -1.2 ? t.set(0x7d6a48) : t.copy(a).lerp(b2, noise(x, z) * .5 + .5).lerp(rock, Math.min(1, Math.max(0, (y - 9) / 9)))), lam({ map: grass, vertexColors: true })));
   const verge = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#8d7650'; c.fillRect(0, 0, w, h); speckle(c, w, h, 2500, ['#77623f', '#a08a60', '#6d6a3a'], 1, 6); });
   const grav = canvasTex(1024, 1024, (c, w, h) => {
     c.fillStyle = '#b39c74'; c.fillRect(0, 0, w, h); speckle(c, w, h, 26000, ['#a99268', '#bfa980', '#a08a64', '#c9b68e'], 1, 5);
@@ -169,7 +170,8 @@ export function rally(state) {
   const posts = new Builder(); L.signs.forEach(s => [-3, 3].forEach(o => posts.box(s.x + Math.cos(s.a) * o, L.terrainH(s.x, s.z) - .5, s.z - Math.sin(s.a) * o, .25, 5, .25, 0x4c4034))); scene.add(mesh(posts.geo(), vc, 1));
   L.signs.forEach(s => scene.add(signMesh(s, '#f1ead6', '#a3231d', 'Barlow')));
   const pm = new THREE.MeshLambertMaterial({ vertexColors: true }), cars = garage('rally', scene, { body: new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x1c1c20, shininess: 30 }) });
-  return { name: 'rally', scene, cars, props: makeProps('rally', scene, pm, state), sun, tone: THREE.ACESFilmicToneMapping, exposure: 1.42, skid: { color: 0x2a2018, opacity: .62 }, puff: 0 };
+  const show = dress('rally', scene, { mk: lam, lines: null, flat });
+  return { name: 'rally', scene, cars, show, tick: show.tick, props: makeProps('rally', scene, pm, state, show.serverMat), sun, tone: THREE.ACESFilmicToneMapping, exposure: 1.42, skid: { color: 0x2a2018, opacity: .62 }, puff: 0 };
 }
 function forest(list, kinds, mat, out) {
   const res = [], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
@@ -190,7 +192,7 @@ export function cartoon(state) {
   const sun = sunRig(scene, 0xfff0cc, 2.6, [-.6, .66, -.45], 0xd8c8ff, 0x8a5ab0, 1.55);
   const ramp3 = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 165, 165, 165, 255, 255, 255, 255, 255]), 3, 1); ramp3.needsUpdate = true;
   const toon = o => new THREE.MeshToonMaterial({ gradientMap: ramp3, ...o });
-  scene.add(mesh(terrainGeo((x, z, y) => y > 14 ? 0xd98a5a : y > 8 ? 0xe8b06a : noise(x, z) > .15 ? 0x7cc142 : noise(x, z) > -.45 ? 0x68b03c : 0xe9cf7e), toon({ vertexColors: true })));
+  scene.add(mesh(terrainGeo((x, z, y) => L.riverDist(x, z) < 15 && y < -1.2 ? 0xe9cf7e : y > 14 ? 0xd98a5a : y > 8 ? 0xe8b06a : noise(x, z) > .15 ? 0x7cc142 : noise(x, z) > -.45 ? 0x68b03c : 0xe9cf7e), toon({ vertexColors: true })));
   const road = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#5b5470'; c.fillRect(0, 0, w, h); c.fillStyle = '#665f7c'; for (let i = 0; i < 26; i++) c.fillRect(rr() * w, rr() * h, 12 + rr() * 26, 3); c.fillStyle = '#fff6e0'; c.fillRect(7, 0, 6, h); c.fillRect(w - 13, 0, 6, h); c.fillStyle = '#ffd21f'; c.fillRect(w / 2 - 4, 0, 8, h * .5); });
   scene.add(mesh(ribbon(7.4, .06), toon({ color: 0xe8c98a, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })), mesh(ribbon(6, .1), toon({ map: road, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })));
   const tar = canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#5b5470'; c.fillRect(0, 0, w, h); c.fillStyle = '#655e7b'; for (let i = 0; i < 22; i++) c.fillRect(rr() * w, rr() * h, 14 + rr() * 30, 3); c.fillStyle = '#514a66'; for (let i = 0; i < 6; i++) c.fillRect(rr() * w, rr() * h, 26, 20); });
@@ -218,7 +220,8 @@ export function cartoon(state) {
   const posts = new Builder(); L.signs.forEach(s => [-3, 3].forEach(o => posts.box(s.x + Math.cos(s.a) * o, L.terrainH(s.x, s.z) - .5, s.z - Math.sin(s.a) * o, .3, 5, .3, 0x4a3a78))); scene.add(mesh(posts.geo(), vc, 1));
   L.signs.forEach((s, i) => scene.add(signMesh(s, ['#ff2e63', '#ffd21f', '#19c5c9'][i % 3], ['#fff6e0', '#120818', '#120818'][i % 3], 'Bangers')));
   const cars = garage('cartoon', scene, { body: toon({ vertexColors: true }) });
-  return { name: 'cartoon', scene, cars, props: makeProps('cartoon', scene, toon({ vertexColors: true }), state), sun, tone: THREE.NoToneMapping, exposure: 1, skid: { color: 0x1c1428, opacity: .75 }, puff: 1 };
+  const show = dress('cartoon', scene, { mk: toon, lines: null, flat });
+  return { name: 'cartoon', scene, cars, show, tick: show.tick, props: makeProps('cartoon', scene, toon({ vertexColors: true }), state, show.serverMat), sun, tone: THREE.NoToneMapping, exposure: 1, skid: { color: 0x1c1428, opacity: .75 }, puff: 1 };
 }
 
 // ====================================================================== NEON
@@ -269,7 +272,7 @@ export function neon(state) {
     let prev = null; const n = r.pts.length;
     for (let i = 0; i <= n - (r.closed ? 0 : 1); i++) {
       const a = r.closed ? r.pts[(i + n - 1) % n] : r.pts[Math.max(0, i - 1)], b = r.pts[i % n], c = r.closed ? r.pts[(i + 1) % n] : r.pts[Math.min(n - 1, i + 1)], tx = c[0] - a[0], tz = c[1] - a[1], l = Math.hypot(tx, tz) || 1;
-      const x = b[0] + tz / l * 6 * side, z = b[1] - tx / l * 6 * side, ok = L.roadDist(x, z) > 4.6 && !(Math.abs(x) < TOWN && Math.abs(z) < TOWN) && Math.hypot(x - L.PAN.x, z - L.PAN.z) > L.PAN.r, q = ok ? [x, L.terrainH(x, z) + .3, z] : null;
+      const x = b[0] + tz / l * 6 * side, z = b[1] - tx / l * 6 * side, ok = L.roadDist(x, z) > 4.6 && !(Math.abs(x) < TOWN && Math.abs(z) < TOWN) && Math.hypot(x - L.PAN.x, z - L.PAN.z) > L.PAN.r, q = ok ? [x, L.roadH(x, z) + .3, z] : null;
       if (q && prev) seg[side > 0 ? 'cy' : 'mg'].push(...prev, ...q); prev = q;
     }
   }
@@ -286,6 +289,7 @@ export function neon(state) {
   under.rotation.x = -Math.PI / 2; under.position.y = .12;
   const bl = new LineMaterial({ color: 0x3df0ff, linewidth: 2.6 }), bl2 = new LineMaterial({ color: 0xff3fa4, linewidth: 2 });
   const cars = garage('neon', scene, { body: new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), line: bl, line2: bl2 }, c => c.root.add(under.clone()));
-  return { name: 'neon', scene, cars, props: makeProps('neon', scene, new THREE.MeshBasicMaterial({ vertexColors: true, map: edge }), state), sun: () => {}, tone: THREE.NoToneMapping, exposure: 1, skid: { color: 0xe01a90, opacity: .55, glow: true }, puff: 2, bloom: true,
-    tick(t, c) { time.value = t % 1000; const k = Math.min(1, Math.abs(c.slip) * 1.6); const w = DRIVERS[cars.car.who]; bl.color.set(w ? w.neon : 0x38e0ff).lerp(HOT, w ? k * .75 : k); under.material.color.setHSL(.72 + k * .18, 1, .2 + k * .1); } };
+  const lms = {}, show = dress('neon', scene, { mk: o => new THREE.MeshBasicMaterial(o), lines: (a, k) => lines(a, lms[k] ||= lm({ ...LC, dim: 0x4a34a8 }[k], k === 'dim' ? 1.4 : 2)), flat });
+  return { name: 'neon', scene, cars, show, props: makeProps('neon', scene, new THREE.MeshBasicMaterial({ vertexColors: true, map: edge }), state, show.serverMat), sun: () => {}, tone: THREE.NoToneMapping, exposure: 1, skid: { color: 0xe01a90, opacity: .55, glow: true }, puff: 2, bloom: true,
+    tick(t, c) { show.tick(t, c); time.value = t % 1000; const k = Math.min(1, Math.abs(c.slip) * 1.6); const w = DRIVERS[cars.car.who]; bl.color.set(w ? w.neon : 0x38e0ff).lerp(HOT, w ? k * .75 : k); under.material.color.setHSL(.72 + k * .18, 1, .2 + k * .1); } };
 }
