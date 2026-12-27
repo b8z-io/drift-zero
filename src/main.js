@@ -180,7 +180,7 @@ document.querySelectorAll('[data-pick]').forEach(b => b.addEventListener('click'
 addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'KeyM') next(); if (e.code === 'KeyR') respawn(); if (e.code === 'Enter' && !playing) $('go').click(); });
 addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => inp.release());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { inp.release(); sound.ctx?.suspend(); } else { prev = performance.now(); if (playing) { sound.ctx?.resume(); awake(); } } });
-if ('serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => 0);
+if (document.querySelector('link[rel=manifest]') && 'serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => 0);
 
 // warm every look up now so the first tap on MODE doesn't hitch
 setCar(who); const first = look.name; car.reset({ x: -212, z: 188, h: 1.57 }); cam.a = 1.57; moveCam(0, true);
