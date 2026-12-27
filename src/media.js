@@ -54,7 +54,7 @@ export const setSpots = s => spots = s;
 // Only what you could actually see gets redrawn, and never two in one frame.
 export function playMedia(now, car, look, renderer, frame) {
   const near = new Set(); for (const s of spots) if (Math.hypot(s.x - car.x, s.z - car.z) < (s.big ? 190 : 85)) near.add(s.ch);
-  n++; const c = ['film', 'reel', 'art'][n % 5 >> 1]; if (n % 5 % 2 === 0 && c && near.has(c)) channels[c].draw(now);
+  n++; if (look.show.finale && near.size && n % 2 === 0) channels.art.draw(now); const c = ['film', 'reel', 'art'][n % 5 >> 1]; if (n % 5 % 2 === 0 && c && near.has(c)) channels[c].draw(now);
   if (n % 5 === 3 && near.has('live')) { // roaming camera operator with no sense of danger
     const a = now * .3, y = car.y + 1.6 + Math.sin(now * .5) * .7; tv.position.set(car.x + Math.sin(a) * 8, y, car.z + Math.cos(a) * 8); tv.lookAt(car.x, car.y + .6, car.z);
     const hidden = look.show.live; hidden.forEach(m => m.visible = false); keepHole.copy(hole.value); hole.value.set(0, 0, -999, 1); const au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;

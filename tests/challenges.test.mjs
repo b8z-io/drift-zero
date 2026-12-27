@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Mission, MISSIONS, replaySample, Recorder, validReplay, FrameLock, settle, stuntTarget } from '../src/challenges.js';
+import { Score, Car } from '../src/physics.js';
+import { stunts, surfaceAt, collidersNear } from '../src/layout.js';
+const wait = (m, seconds, car) => { let result; for (let i = 0; i < Math.ceil(seconds * 120); i++) result = m.update(1 / 120, car) || result; return result; };
+for (let i = 0; i < MISSIONS.length; i++) test(`mission ${i}: stop, load, damage, deliver exactly once`, () => {
+  const m = new Mission(i), c = { ...m.target, speed: 5 };
+  wait(m, 1, c); assert.equal(m.stage, 'pickup');
+  c.speed = 0; assert.equal(wait(m, .7, c)?.type, 'collected'); assert.equal(m.stage, 'drop');
+  m.damage(10); assert.equal(m.integrity, 86);
+  Object.assign(c, m.target); const event = wait(m, .7, c); assert.equal(event.type, 'delivered'); assert.ok(event.points > 2000); assert.equal(m.update(1, c), null);
+});
+test('mission times out and cannot then deliver', () => { const m = new Mission(); assert.equal(m.update(100, { x: 0, z: 0, speed: 0 }).type, 'failed'); assert.equal(m.update(1, { ...m.target, speed: 0 }), null); });
+test('damage applies only after loading; destroyed cargo fails', () => { const m = new Mission(); m.damage(90); assert.equal(m.integrity, 100); wait(m, .7, { ...m.target, speed: 0 }); m.damage(100); assert.equal(m.update(.01, { x: 0, z: 0, speed: 0 }).type, 'failed'); });
+test('mission stops are on tarmac and not inside a building', () => { for (const m of MISSIONS) for (const p of [m.pickup, m.drop]) { assert.equal(surfaceAt(p.x, p.z, 0), 'tarmac'); const c = new Car(); c.reset({ ...p, h: 0 }); c.collide(); assert.ok(Math.hypot(c.x - p.x, c.z - p.z) < .1, m.name); } });
+test('replay interpolation wraps heading at pi', () => { const frames = [[0, 0, 1, 0, 3.1, 12], [1, 2, 1, 0, -3.1, 14]], s = replaySample(frames, .5); assert.equal(s.x, 1); assert.ok(Math.abs(s.h - Math.PI) < .01); assert.equal(s.speed, 13); assert.equal(replaySample(frames, -1), null); assert.equal(replaySample(frames, 2), null); });
+test('ghost does not interpolate a recovery teleport', () => { assert.equal(replaySample([[0, 0, 0, 0, 0, 0], [1, 100, 0, 0, 0, 0]], .5).x, 0); });
+test('recording is bounded, monotonic and rejects corrupt saved data', () => { const r = new Recorder(); for (let i = 0; i < 100000; i++) r.add(i / 120, { x: 1, y: 0, z: 2, h: 0, speed: 10 }); assert.ok(r.frames.length <= 1300); assert.equal(validReplay([[0, 0, 0, 0, 0, 0], [1, NaN, 0, 0, 0, 0]]), false); assert.equal(validReplay([[0, 0, 0, 0, 0, 0], [0, 1, 0, 0, 0, 0]]), false); });
+test('frame lock requires speed, spacing, heading and sustained match', () => { const lock = new FrameLock(), c = { x: 0, z: 0, h: 0, speed: 10 }, g = { x: 0, z: 7, h: 0, speed: 10 }; assert.equal(lock.update(1, c, g), null); assert.equal(lock.update(1.1, c, g), 'locked'); assert.equal(lock.update(.1, c, { ...g, x: 50 }), 'lost'); assert.equal(lock.update(3, c, { ...g, speed: 0 }), null); });
+test('final settlement banks pending combo once and retains best', () => { const s = new Score(); s.total = 100; s.run = 200; s.mult = 3; s.active = true; assert.equal(settle(s), 700); assert.equal(s.best, 600); assert.equal(settle(s), 700); });
+test('all stunt guidance targets are finite map coordinates', () => { for (const s of stunts) { const p = stuntTarget(s); assert.ok(Number.isFinite(p.x) && Number.isFinite(p.z)); } });
+test('frame lock does not reward intersecting ghosts, parked cars or opposite headings', () => { const c = { x: 0, z: 0, speed: 12, h: 0 }; for (const g of [{ ...c }, { ...c, z: 7, speed: 0 }, { ...c, z: 7, h: Math.PI }]) assert.equal(new FrameLock().update(10, c, g), null); });
