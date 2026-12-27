@@ -42,7 +42,7 @@ const cam = { a: 0, d: 13, h: 10.5, x: 0, y: 0, z: 0, shake: 0 }, V = new THREE.
 function moveCam(dt, snap) {
   const v = car.speed, back = car.vf < -1, dir = v > 4 && !back ? Math.atan2(car.vx, car.vz) : car.h;
   const mix = car.drifting ? .35 : .5; let want = dir + Math.atan2(Math.sin(car.h - dir), Math.cos(car.h - dir)) * mix;
-  const k = snap ? 1 : 1 - Math.exp(-dt * (car.drifting ? 3 : 3.8)); cam.a += Math.atan2(Math.sin(want - cam.a), Math.cos(want - cam.a)) * k;
+  const k = snap ? 1 : 1 - Math.exp(-dt * (car.drifting ? .5 + 2.5 * Math.min(1, Math.max(0, (v - 7) / 6)) : 3.8)); cam.a += Math.atan2(Math.sin(want - cam.a), Math.cos(want - cam.a)) * k;
   const p = snap ? 1 : 1 - Math.exp(-dt * 2.2), f = Math.min(1, v / 40); cam.d += (11.5 + f * 4.5 - cam.d) * p; cam.h += (9.4 + f * 3.2 - cam.h) * p;
   const q = snap ? 1 : 1 - Math.exp(-dt * 9); cam.y += (car.y - cam.y) * q; cam.shake *= Math.exp(-dt * 7);
   const s = Math.sin(cam.a), c = Math.cos(cam.a), j = () => (Math.random() - .5) * cam.shake, cx = car.x - s * cam.d, cz = car.z - c * cam.d;
@@ -100,7 +100,7 @@ function events(now) {
   car.events.length = 0;
 }
 function tyres(dt) {
-  const s = Math.sin(car.h), c = Math.cos(car.h), sl = Math.abs(car.slip), hard = car.grounded && ((car.speed > 4 && sl > .16) || (car.hand && car.speed > 3) || (car.brake && car.vf > 8) || (car.throttle && car.vf > -.5 && car.vf < 5));
+  const s = Math.sin(car.h), c = Math.cos(car.h), sl = Math.abs(car.slip), hard = car.grounded && ((car.speed > 2.5 && sl > .16) || (car.hand && car.speed > 3) || (car.brake && car.vf > 8) || (car.throttle && car.vf > -.5 && car.vf < 5));
   const track = car.surface !== 'tarmac' && car.grounded && car.speed > 3, a = hard ? Math.min(1, .45 + sl) : track && look.name === 'rally' ? .22 : 0;
   for (const k of [0, 1]) { const o = k ? -.8 : .8, x = car.x - s * 1.3 + c * o, z = car.z - c * 1.3 - s * o; skids.wheel(k, x, z, groundH(x, z) + .13, a); }
   pacc += dt * (hard ? 26 + car.speed : track ? car.speed * .8 : 0); const kind = car.surface === 'tarmac' ? 'smoke' : car.surface === 'track' ? (look.name === 'cartoon' ? 'smoke' : 'dust') : 'turf';

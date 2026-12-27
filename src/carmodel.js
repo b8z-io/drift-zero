@@ -73,7 +73,7 @@ export function makeCar(kind, mats) { // mats: {body, line}
       root.rotation.set(c.slopeP + (c.grounded ? 0 : c.pitch * .6), c.h, c.slopeR, 'YXZ');
       body.rotation.set(c.pitch, 0, c.roll); body.position.y = Math.abs(c.roll) * .25;
       roll += (c.hand && c.grounded ? 0 : c.vf) * dt / .36;
-      const steer = -c.steer * .4 * (c.drifting ? .3 : 1) + (c.drifting ? Math.max(-.42, Math.min(.42, c.slip * .6)) : 0);
+      const steer = -c.steer * .58 * (c.drifting ? .3 : 1) + (c.drifting ? Math.max(-.42, Math.min(.42, c.slip * .6)) : 0);
       for (const w of wheels) { w.spin.rotation.x = roll + (!w.front && c.drifting ? roll * .4 : 0); if (w.front) w.pivot.rotation.y = steer; }
       tail.color.set(c.brake || c.hand ? (kind === 'neon' ? 0xff2050 : 0xff2a22) : (kind === 'neon' ? 0x90103a : 0x7a0d12));
     },

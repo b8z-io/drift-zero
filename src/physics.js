@@ -44,21 +44,25 @@ export class Car {
       // ---- are we sliding?
       if (!this.drifting) {
         const hard = Math.abs(st) > .8 && vf > 15 && (inp.throttle || inp.brake);
-        this.hold = hard ? this.hold + dt : 0;
-        if (vf > 6 && Math.abs(st) > .12 && (inp.hand || this.hold > (this.surface === 'tarmac' ? .32 : .16)) || (v > 7 && Math.abs(beta) > .45 && vf > 0)) {
+        const spin = Math.abs(st) > .88 && inp.throttle && vf > 2.5 && vf < 13; // full lock, full welly: light the rears up
+        this.hold = hard || spin ? this.hold + dt : 0;
+        if (vf > 2.5 && Math.abs(st) > .12 && (inp.hand || this.hold > (this.surface === 'tarmac' && !spin ? .32 : .16)) || (v > 7 && Math.abs(beta) > .45 && vf > 0)) {
           this.drifting = true; this.straight = 0; if (inp.hand) this.events.push({ t: 'kick' });
         }
       } else {
         this.straight = Math.abs(beta) < .13 && Math.abs(st) < .4 && !inp.hand ? this.straight + dt : 0;
-        if (this.straight > .12 || v < 3.5) { this.drifting = false; this.hold = 0; }
+        if (this.straight > .12 || v < 1.8) { this.drifting = false; this.hold = 0; }
       }
       let aL, yawT, rate;
       if (this.drifting) {
         // Steering asks for a body angle; the path bends because friction and thrust say so.
-        const want = -st * (.62 + .22 * inp.throttle + (inp.hand ? .55 : 0) + (inp.brake ? .12 : 0));
+        // Full lock: at pace it tightens the slide; slow, it trims the angle to sit in a donut at about 6.5 m/s.
+        const slow = 1 - clamp((v - 11) / 5, 0, 1);
+        const lock = inp.throttle ? Math.pow(Math.abs(st), 4) * (slow * clamp((v - 6.5) * .15, -.3, .45) + (1 - slow) * .16) : 0;
+        const want = -st * (lock + .62 + .22 * inp.throttle + (inp.hand ? .55 : 0) + (inp.brake ? .12 : 0));
         aL = -clamp(vl * 7, -16 * grip, 16 * grip);
         const cb = Math.cos(beta), sb = Math.sin(beta);
-        const path = (-aF * sb + aL * cb) / Math.max(v, 5);
+        const path = (-aF * sb + aL * cb) / Math.max(v, 4);
         const drag = aL * sb;                    // part of the slide that costs speed: give some back
         aF += -drag * cb * .05; aL += -drag * sb * .05;
         yawT = path + clamp(wrap(beta - want) * (inp.hand ? 4.2 : 3.4), -3.6, 3.6);
@@ -66,7 +70,7 @@ export class Car {
       } else {
         aL = -clamp(vl * 13, -36 * grip, 36 * grip);
         const s = Math.abs(vf);
-        yawT = st * Math.min(s / 5.2, 2.5, 25 * grip / Math.max(s, 1)) * Math.sign(vf || 1);
+        yawT = st * Math.min(s / 3.6, 2.9, 25 * grip / Math.max(s, 1)) * Math.sign(vf || 1);
         rate = 12;
       }
       this.yaw += (yawT - this.yaw) * Math.min(1, rate * dt);
@@ -188,10 +192,10 @@ const rnd1 = Math.random, terrainTop = groundH;
 export class Score {
   constructor(best = 0) { this.total = 0; this.best = best; this.run = 0; this.mult = 1; this.time = 0; this.grace = 0; this.active = false; this.kiss = 0; }
   update(dt, car, say) {
-    const ang = Math.abs(car.slip) * 57.3, on = car.drifting && car.grounded && ang > 12 && car.speed > 7;
+    const ang = Math.abs(car.slip) * 57.3, on = car.drifting && car.grounded && ang > 12 && car.speed > 3.5;
     this.kiss -= dt;
     if (on) {
-      this.active = true; this.grace = 1.3; this.time += dt;
+      this.active = true; this.grace = 1.3; this.time += dt * (car.speed < 9 ? .35 : 1); // no farming the multiplier with donuts
       this.mult = Math.min(10, 1 + Math.floor(this.time / 2));
       this.run += car.speed * Math.min(ang, 75) * .11 * dt;
       if (car.near < 1.1 && car.near > 0 && this.kiss < 0) { this.kiss = 1.5; this.run += 150; say('CLOSE SHAVE +150'); }
